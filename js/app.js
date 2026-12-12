@@ -386,6 +386,7 @@ function initMap() {
   guardRetainedTiles(map, maplibregl.version);
   guardElevationFreeze(map, maplibregl.version);
   map.addControl(new maplibregl.NavigationControl({showCompass: true, visualizePitch: true}), 'top-right');
+  state.attribObserver = trackAttribution(map);
   const reserved = () => {
     if (!mobilePortrait()) return 28;
     const d = $('map-dock').getBoundingClientRect();
@@ -408,6 +409,40 @@ function initMap() {
   map.on('mouseout', clearHover);
   map.on('error', e => console.warn('Map resource', e.error?.message || e));
   watchContext(map, () => { window.dispatchEvent(new CustomEvent('citymeter:map-trouble', {detail: {kind: 'context-lost'}})); });
+}
+/**
+ * The map's credit must stay readable (family rule, owner 2026-11-12; Commercial District's trackAttribution): its
+ * live height becomes --attrib-height, so on a phone the dock stands above the open credit, and .is-attrib-compact
+ * lets the dock drop to the tray once the credit folds to its (i) button. Wider than a phone the legend and the
+ * status line sit bottom-left and the credit bottom-right; where the map is too narrow for both side by side (a
+ * tablet held upright, 761–880 px), .is-legend-lifted stands them above the open credit. 0.1.1: on
+ * citymeter.pages.dev at 393 px the dock stood over the credit's first line (the stylesheet's 32 px fallback for a
+ * credit of two lines), and at 800 px the legend stood over the credit wrapped to four lines.
+ */
+function trackAttribution(map) {
+  const panel = map.getContainer().closest('.map-panel');
+  const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+  if (!panel || !el) return null;
+  const legend = $('map-legend'), status = $('map-status');
+  let frame = 0;
+  const set = () => {
+    frame = 0;
+    const box = el.getBoundingClientRect();
+    const folded = el.classList.contains('maplibregl-compact') && !el.classList.contains('maplibregl-compact-show');
+    panel.style.setProperty('--attrib-height', `${Math.ceil(box.height) + 10}px`);
+    panel.classList.toggle('is-attrib-compact', folded);
+    const clash = e => Boolean(e?.offsetWidth) && e.getBoundingClientRect().right > box.left - 4;
+    panel.classList.toggle('is-legend-lifted', !mobilePortrait() && !folded && box.width > 0 && (clash(legend) || clash(status)));
+    state.provinceLabels?.layout();
+    state.unitLabels?.layout();
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(set); };
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+  for (const e of [el, legend, status]) if (e) observer?.observe(e);
+  if (typeof MutationObserver === 'function') new MutationObserver(schedule).observe(el, {attributes: true, attributeFilter: ['class']});
+  window.addEventListener('resize', schedule);
+  set();
+  return observer;
 }
 let boundsCheck = 0;
 function keepThailandInView(e) {

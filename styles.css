@@ -555,6 +555,10 @@ td small { display: block; color: var(--text-metadata); font-size: 12px; margin-
   /* 100cqw = the map panel's width (container on .map-panel); 470px = legend (8 + 380) + gap + the attribution's own padding/margin. */
   .map-panel .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { max-width: max(200px, calc(100cqw - 470px)); }
 }
+/* 0.1.1: where the open credit and the legend cannot sit side by side (a tablet held upright), they stand above it
+   (js/app.js#trackAttribution sets the class and --attrib-height, the credit's height plus its 10 px margin). */
+.map-panel.is-legend-lifted .map-status { bottom: calc(var(--bottom-panel-height) + var(--attrib-height, 32px) + 4px); }
+.map-panel.is-legend-lifted .map-legend { bottom: calc(var(--bottom-panel-height) + var(--attrib-height, 32px) + 30px); }
 .map-panel.is-tight .map-legend, .map-panel.is-tight .map-status { display: none; }
 /* At detail zoom the choropleth is off, so its legend steps step aside; pins and buildings remain explained. */
 .map-panel.is-detail-zoom #legend-areas { display: none; }
