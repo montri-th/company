@@ -17,8 +17,11 @@ dataset, read at the commit recorded in the output (`sources`):
   research.TH.school              school          data/schools.json      e=school:<uuid> (id SCH-CM-<uuid>)
   research.TH.government_office   governmentoffice data/offices.json     e=office:<first 10 hex digits of the uuid>
 
-`site: true` marks a venue that is a site rather than one building (an industrial estate, a factory, a campus, a school):
-its establishments belong to the whole site, so the map shows it as a pin, never as one building's shape.
+Since 0.4.0 the map draws each venue the way its own demo does (the family's massing, js/massing.js): `pts` are the
+interior points of the buildings of the venue's research site when its demo has one (Shopping Center
+data/venue-sites.json, Hospital and Hotel siteGroups, Government Office data/sites.json, Factory data/factory-sites.json);
+`area` is the outline of an industrial estate (Industrial Estate data/boundaries.geojson) or of a university campus
+(University data/campus.json); otherwise the building the venue's point falls in, as in its demo.
 """
 import argparse, collections, json, re, subprocess
 from pathlib import Path
@@ -74,6 +77,58 @@ source('research.TH.university', 'university', 'university', 'data/universities.
 school = cols_index(F / 'school/data/schools.json'); source('research.TH.school', 'school', 'school', 'data/schools.json')
 gov = cols_index(F / 'governmentoffice/data/offices.json'); source('research.TH.government_office', 'governmentoffice', 'governmentoffice', 'data/offices.json')
 
+# ---- research sites of the venues' own demos (one interior point per building) ----
+venue_sites = json.load(open(F / 'shoppingcenter/data/venue-sites.json'))['sites']
+def site_groups(path):
+    j = json.load(open(path)); c = j['cols']; meta = j['meta'].get('siteGroups') or {}
+    index = {k: i for i, k in enumerate(c['key'])}
+    return j.get('siteGroups') or {}, index, meta.get('sources') or {}
+hos_sites, hos_index, hos_src = site_groups(F / 'hospital/data/hospitals.json')
+hot_sites, hot_index, hot_src = site_groups(F / 'hotel/data/hotels.json')
+gov_sites = json.load(open(F / 'governmentoffice/data/sites.json'))['sites']
+fac_sites = json.load(open(F / 'factory/data/factory-sites.json'))['sites']
+campus_geom = json.load(open(F / 'university/data/campus.json'))['geometry']
+
+def clean_pts(pts):
+    return [[round(float(x), 6), round(float(y), 6)] for x, y in (pts or []) if x is not None and y is not None]
+
+def outer_ring(geom):
+    g = shape(geom)
+    if g.geom_type == 'MultiPolygon': g = max(g.geoms, key=lambda q: q.area)
+    g = g.simplify(0.00002, preserve_topology=True)
+    return [[round(x, 6), round(y, 6)] for x, y in g.exterior.coords]
+
+def site_of(ds, key):
+    """{pts, n, source, on} of the venue's research site in its own demo, or None."""
+    if ds == 'research.TH.shopping':
+        x = venue_sites.get(key)
+        return x and {'pts': clean_pts(x.get('points')), 'n': x.get('n') or len(x.get('points') or []), 'source': x.get('source') or '', 'on': x.get('checked') or x.get('on') or ''}
+    if ds in ('research.TH.hospital', 'research.TH.hotel'):
+        groups, index, src = (hos_sites, hos_index, hos_src) if ds == 'research.TH.hospital' else (hot_sites, hot_index, hot_src)
+        i = index.get(key); x = groups.get(str(i)) if i is not None else None
+        return x and {'pts': clean_pts(x.get('pts')), 'n': x.get('n') or len(x.get('pts') or []), 'source': src.get(x.get('src'), x.get('src') or ''), 'on': x.get('on') or ''}
+    if ds == 'research.TH.government_office':
+        x = gov_sites.get(key)
+        return x and {'pts': clean_pts(x.get('pts')), 'n': x.get('n') or len(x.get('pts') or []), 'source': x.get('src') or '', 'on': x.get('on') or ''}
+    if ds == 'research.TH.factory':
+        x = fac_sites.get(key)
+        return x and {'pts': clean_pts(x.get('pts')), 'n': x.get('n') or len(x.get('pts') or []), 'source': x.get('src') or '', 'on': x.get('on') or ''}
+    return None
+
+def area_of(ds, key):
+    """{ring, source} — the outline of an estate or a campus in its own demo, or None."""
+    if ds == 'research.TH.industrial_estates':
+        g = estate_shape.get(key)
+        b = (estates.get(key) or {}).get('boundary') or {}
+        return g is not None and {'ring': outer_ring(g.__geo_interface__), 'source': b.get('labelTh') or 'OpenStreetMap', 'ref': b.get('version') or ''}
+    if ds == 'research.TH.university':
+        r = usites.get(key)
+        e = r and r.get('extent')
+        if e is None or not (0 <= int(e) < len(campus_geom)): return None
+        x = campus_geom[int(e)]
+        return {'ring': outer_ring(x['g']), 'source': x.get('credit') or 'OpenStreetMap', 'ref': x.get('src') or ''}
+    return None
+
 def resolve(ds, vid):
     """→ (venue dict, None) or (None, why)."""
     if ds == 'research.TH.shopping':
@@ -127,10 +182,15 @@ for (ds, vid), ls in sorted(by_venue.items(), key=lambda kv: kv[0][1]):
     if not v:
         unresolved.append({'id': vid, 'dataset': ds, 'rows': len(ls), 'release': rel, 'why': why}); continue
     sub = collections.Counter(str(l['subdistrict_code']) for l, _, _ in ls).most_common(1)[0][0]
-    venues.append({'id': vid, 'ds': ds, **v, 'lat': float(v['lat']), 'lon': float(v['lon']), 'sub': sub, 'n': len(ls), 'release': rel})
+    extra = {}
+    st = site_of(ds, v['key'])
+    if st and len(st['pts']) >= 1: extra['siteInfo'] = st
+    ar = area_of(ds, v['key'])
+    if ar: extra['area'] = ar
+    venues.append({'id': vid, 'ds': ds, **v, 'lat': float(v['lat']), 'lon': float(v['lon']), 'sub': sub, 'n': len(ls), 'release': rel, **extra})
 
 out = {'sources': SRC, 'venues': venues, 'unresolved': unresolved,
        'links': {'company-r1': sum(1 for _, r, _ in links if r == 'company-r1'), 'company-r2': sum(1 for _, r, _ in links if r == 'company-r2')}}
 Path(a.out).write_text(json.dumps(out, ensure_ascii=False), encoding='utf-8')
 print('venues', len(venues), 'unresolved', len(unresolved), 'rows unresolved', sum(u['rows'] for u in unresolved),
-      dict(collections.Counter(v['kind'] for v in venues)))
+      dict(collections.Counter(v['kind'] for v in venues)), 'with site', sum(1 for v in venues if v.get('siteInfo')), 'with area', sum(1 for v in venues if v.get('area')))

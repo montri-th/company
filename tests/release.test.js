@@ -11,7 +11,9 @@ test('one cache tag ?v=YYYYMMDD-rN on every entry of index.html and on every mod
   assert.equal(tags.size, 1, [...tags].join(', '));
   const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
   const modules = [...readdirSync(join(ROOT, 'js')).filter(f => f.endsWith('.js')).map(f => `./js/${f}`),
-    ...readdirSync(join(ROOT, 'js/shell')).filter(f => f.endsWith('.js') && f !== 'launch.js').map(f => `./js/shell/${f}`)].sort();
+    ...readdirSync(join(ROOT, 'js/shell')).filter(f => f.endsWith('.js') && f !== 'launch.js').map(f => `./js/shell/${f}`),
+    // 0.4.0: earcut (the x-ray's roofs, js/shell/venue-xray.js), vendored as the family does
+    ...readdirSync(join(ROOT, 'js/vendor')).filter(f => f.endsWith('.js')).map(f => `./js/vendor/${f}`)].sort();
   assert.deepEqual(Object.keys(map).sort(), modules);
 });
 

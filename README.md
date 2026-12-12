@@ -3,13 +3,15 @@
 VAT-registered juristic persons of Thailand by province, district (อำเภอ/เขต) and subdistrict (ตำบล/แขวง): head offices,
 branches and all establishments from the Revenue Department's list of VAT registrants (file of 13 Nov 2026), the
 Department of Business Development's monthly registrations and dissolutions (Jan 2020–Nov 2026), and the juristic persons
-with ten or more establishments by province. 2D, or 3D columns in the same LDS colours. Thai and English (`?lang=en`).
+with ten or more establishments by province. 2D, or 3D columns in the same LDS colours; buildings and places in 3D.
+Thai and English (`?lang=en`).
 
 - Live: https://montri-th.github.io/company/ · https://citymeter.pages.dev/company/
 - Product statement: `PRODUCT_STATEMENT.md` · method: `DATA_METHOD.md` · rules for agents: `AGENTS.md` · handoff: `handoff/`
 - Data build: `scripts/build/README.md` (the research sheet and its exports are never committed)
 - 0.2.0: 3D buildings — 189 shopping centers and office buildings from the sheet's 37_BUILDING_LINKS, each with the VAT establishments registered at its address (`DATA_METHOD.md` §8, `scripts/build/buildings.py`)
 - 0.3.0: 341 buildings and places with 40_BUILDING_LINKS_R2 (hospitals, hotels, industrial estates, factories, universities, schools, a government office); registered capital tried and held (`DATA_METHOD.md` §9)
+- 0.4.0: places drawn as the Office and Hospital demos draw a venue — the family's 3D buildings (OpenStreetMap or CityMETER Building V4), the place in the active-layer colour, research sites as their buildings, industrial estates and campuses as the buildings inside their outline; 342 places
 
 ```
 npm start        # http://127.0.0.1:4173/

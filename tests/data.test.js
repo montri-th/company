@@ -75,7 +75,7 @@ test('publication hygiene: no private sheet or Drive link and no credential in t
   }
 });
 
-test('buildings and places (0.3.0): 37_BUILDING_LINKS and 40_BUILDING_LINKS_R2 drawn whole and honestly — counts, shapes, sources, pages and no link left out silently', () => {
+test('buildings and places (0.4.0): both link rounds whole — counts, points, sites, outlines, pages and no link left out silently', () => {
   const B = readJSON('data/buildings.json');
   const {meta, names, buildings} = B;
   assert.deepEqual(Object.fromEntries(Object.entries(meta.links.tabs).map(([k, v]) => [k, v.tab])), {'company-r1': '37_BUILDING_LINKS', 'company-r2': '40_BUILDING_LINKS_R2'});
@@ -83,43 +83,47 @@ test('buildings and places (0.3.0): 37_BUILDING_LINKS and 40_BUILDING_LINKS_R2 d
   assert.equal(meta.links.tabs['company-r2'].rows, 4157);
   assert.equal(meta.links.rows, 7679 + 4157);
   assert.equal(meta.links.venues, 195 + 170);
-  // every link row is shown or named as unresolved, with the reason (no venue in its demo's file, or no point)
   const shown = sum(buildings.map(b => b.links.length));
   assert.equal(shown, meta.links.rowsShown);
   assert.equal(shown + sum(meta.links.unresolved.map(u => u.rows)), meta.links.rows);
   for (const u of meta.links.unresolved) assert.ok(u.why && u.dataset && u.rows > 0, `${u.id} says why`);
   const KINDS = {shopping: 'shoppingcenter', office: 'office', hospital: 'hospital', hotel: 'hotel', estate: 'industrialestate', factory: 'factory', campus: 'university', school: 'school', government: 'governmentoffice'};
-  const SITES = new Set(['estate', 'factory', 'campus', 'school']);
+  const inThailand = ([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat) && lat > 5 && lat < 21 && lon > 97 && lon < 106;
   const ids = new Set();
   for (const b of buildings) {
     assert.ok(!ids.has(b.id), `unique ${b.id}`); ids.add(b.id);
     assert.ok(b.kind in KINDS, `${b.id} kind ${b.kind}`);
-    assert.equal(b.site, SITES.has(b.kind), `${b.id} a site is an estate, factory, campus or school`);
     assert.equal(b.est, b.links.length, `${b.id} establishments = its links`);
     assert.equal(b.hq + b.br, b.est);
     assert.equal(b.hq, b.links.filter(l => l[1] === '00000').length);
     assert.equal(b.ent, new Set(b.links.map(l => l[0])).size);
     assert.equal(sum(b.venues.map(v => v.n)) >= b.est, true, `${b.id} venues cover the building`);
     for (const [t, br, k] of b.links) { assert.ok(/^\d{13}$/.test(t) && /^\d{5}$/.test(br)); assert.ok(names[k], `${b.id} name of ${t}`); }
-    assert.ok(Number.isFinite(b.lat) && Number.isFinite(b.lon) && b.lat > 5 && b.lat < 21 && b.lon > 97 && b.lon < 106, `${b.id} point in Thailand`);
+    assert.ok(inThailand([b.lon, b.lat]), `${b.id} point in Thailand`);
     assert.ok(/^\d{6}$/.test(b.s), `${b.id} subdistrict code`);
-    if (b.fp) {
-      assert.ok(!b.site, `${b.id} a site is never one building's shape`);
-      assert.ok(['point-in', 'tallest-within-40m', 'largest-within-25m'].includes(b.basis), `${b.id} basis`);
-      assert.ok(b.h >= 6 && b.h < 400, `${b.id} height ${b.h}`);
-      for (const ring of b.fp) { assert.ok(ring.length >= 4); assert.deepEqual(ring[0], ring[ring.length - 1], `${b.id} closed ring`); }
-    } else {
-      assert.equal(b.basis, b.site ? 'site' : 'none', `${b.id} a pin says why`);
-      assert.equal(b.h, null);
-    }
+    // 0.4.0: the page draws no shape of its own (the family massing does); the file keeps points, sites and outlines.
+    for (const gone of ['fp', 'h', 'basis']) assert.equal(b[gone], undefined, `${b.id} carries no ${gone}`);
+    if (b.site) { assert.ok(b.site.pts.length >= 1 && b.site.pts.every(inThailand), `${b.id} site points`); assert.equal(b.site.n, b.site.pts.length); }
+    if (b.area) { assert.ok(['estate', 'campus'].includes(b.kind), `${b.id} an outline is an estate's or a campus's`); assert.ok(b.area.ring.length >= 4 && b.area.ring.every(inThailand)); assert.deepEqual(b.area.ring[0], b.area.ring[b.area.ring.length - 1]); }
+    if (b.points) assert.equal(b.points.length, b.venues.length, `${b.id} one point per venue`);
     for (const v of b.venues) {
       assert.ok(!/[฀-๿]/.test(v.nameEn), `${v.id} English name carries no Thai`);
       assert.equal(v.demo, KINDS[v.kind], `${v.id} opens in its own demo`);
       assert.ok(/^[a-z]+$/.test(v.item) && v.key, `${v.id} address e=${v.item}:${v.key}`);
     }
   }
-  assert.equal(meta.footprints.drawn + meta.footprints.pins, buildings.length);
-  assert.equal(meta.footprints.source, 'CityMETER Building V4');
+  assert.equal(meta.shapes.withSite, buildings.filter(b => b.site).length);
+  assert.equal(meta.shapes.withArea, buildings.filter(b => b.area).length);
   for (const ds of ['research.TH.shopping', 'research.TH.office', 'research.TH.hospital', 'research.TH.hotel', 'research.TH.industrial_estates', 'research.TH.factory', 'research.TH.university', 'research.TH.school', 'research.TH.government_office'])
     assert.ok(/^[0-9a-f]{40}$/.test(meta.venueSources[ds].commit), `${ds} pinned to a commit`);
+});
+
+test('building units (0.4.0): the family\'s CityMETER unit files, one per province with units, indexed', () => {
+  const index = readJSON('data/building-units/index.json');
+  assert.ok(Array.isArray(index.provinces) && index.provinces.length > 0);
+  for (const p of index.provinces.filter(x => x.cm > 0)) {
+    const f = readJSON(`data/building-units/${p.province}.json`);
+    assert.equal(f.province, p.province);
+    assert.ok(Array.isArray(f.units));
+  }
 });

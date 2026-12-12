@@ -2,8 +2,8 @@
   "schemaVersion": "1.0.0",
   "documentType": "product-brief",
   "productId": "citymeter-company",
-  "productVersion": "0.3.0",
-  "releaseTag": "20261213-r2",
+  "productVersion": "0.4.0",
+  "releaseTag": "20261213-r3",
   "updatedOn": "2026-12-13",
   "liveUrl": "https://montri-th.github.io/company/",
   "familyUrl": "https://citymeter.pages.dev/company/",
@@ -21,7 +21,8 @@
     "province",
     "district",
     "subdistrict",
-    "juristic person"
+    "juristic person",
+    "building or place"
   ],
   "measures": [
     "hq",
@@ -50,6 +51,7 @@
   "acceptance": [
     "panel and table equal the sheet tab 30_AREA_SUMMARY for every area (8,441 areas, 0 differences at build)",
     "no horizontal scroll at 393 px",
-    "English page without untranslated fixed text"
+    "English page without untranslated fixed text",
+    "a building or place opens in 3D drawn as the Office and Hospital demos draw a venue (family massing, x-ray, two-point camera): its research site’s buildings, the buildings inside an estate’s or a campus’s outline, the building its point falls in, else the nearest building, labelled as nearest"
   ]
 }

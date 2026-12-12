@@ -55,7 +55,7 @@ CityMETER production base info (codes, Thai and English names) and outlines (`gr
 read 12 Dec 2026, simplified with mapshaper (`interval=20` m in Bangkok, 70 m elsewhere, `keep-shapes`). The province
 outlines are the family's file. Outlines are for navigation and reading, not legal boundaries.
 
-## 8. Buildings and places (0.2.0, 0.3.0)
+## 8. Buildings and places (0.2.0–0.4.0)
 
 Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ อาคารสำนักงาน, venue, shopping center, hospital หรือ อื่นๆด้วย”.
 
@@ -69,24 +69,32 @@ Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ 
   lists the file and the address `e=<item>:<key>` of each dataset). 22 venues
   (33 rows) are not drawn: their demo has no point for them, or does not
   carry the id (`meta.links.unresolved`, with the reason).
-- **Shapes** (`scripts/build/footprints.py`, `scripts/build/buildings.py`): CityMETER Building V4 read from the production
-  API (`building/detailMvt`, version V4, 13 Dec 2026) round each point. Office: the piece the point falls in when its
-  estimated floors reach 60 % of the Office dataset's floors, else the tallest piece within 40 m that does. Shopping: the
-  piece the point falls in when it covers at least 1,000 m², else the largest piece within 25 m when it covers at least
-  5,000 m². Hospital: the piece the point falls in when it covers at least 1,000 m². Hotel and government office: at least
-  300 m². Otherwise the building is a pin at its point — never a neighbour's shape by guess. An industrial estate, a
-  factory, a university campus or a school is a **site**, not one building: always a pin, and its figure belongs to the whole
-  site. Venues whose shape is the same piece are one building (CentralWorld and its office tower; Two Pacific Place's two
-  office records). Height: the piece's `height_m`, else estimated floors × 3.5 m, at least 6 m.
-- **Result**: 341 buildings and places, 240 with a shape and 101 pins, 11,803 establishments.
-  By kind (venues · with a shape): hospital 54 · 16 · estate 6 · 0 · hotel 31 · 19 · campus 3 · 0 · office 67 · 58 · shopping 179 · 148 · school 1 · 0 · government 1 · 1 · factory 1 · 0.
+- **Drawing** (0.4.0; owner 2026-12-13 00:47, VERBATIM: “การแสดงอาคาร 3 มิติในแผนที่ควรดูตัวอย่างของ [Office] หรือ
+  [Hospital] … พวก venue บางแห่งบางประเภทที่ผูกหลายอาคารเป็น campus หรือ site ก็ให้แสดงตามนั้นด้วย”): the file carries no
+  shape. The page draws the city's buildings as the family does (`js/massing.js`: OpenStreetMap, or CityMETER Building V4
+  inside a CityMETER unit, `data/building-units`, read while the map draws) and the open place in the LDS `map.activeLayer`
+  colour, by the first rule that applies: (1) an industrial estate or a campus — the buildings inside its outline in its
+  own dataset (`area.ring`: Industrial Estate `boundaries.geojson`, University `campus.json`); (2) a research site of its
+  own demo — the buildings at the site's points (`site.pts`: Shopping Center `venue-sites.json`, Hospital and Hotel
+  `siteGroups`, Government Office `sites.json`, Factory `factory-sites.json`); (3) the building its point falls in, every
+  piece of it; (4) else the building nearest its pin within 300 m (800 m once), labelled “อาคารใกล้หมุด”, never presented
+  as the place's own building. Heights and outlines are the massing's (Inference about the real building's shape; never
+  a figure of the dataset).
+- **Places** (`scripts/build/footprints.py` reads CityMETER Building V4 round each point once at build, 13 Dec 2026, only
+  to group): venues whose points fall in the same piece are one place (CentralWorld and its office tower). 0.3.0 chose a
+  shape per venue (the tallest piece within 40 m and similar rules) and so merged One Pacific Place into Two Pacific Place;
+  0.4.0 keeps them apart.
+- **Result**: 342 places, 11,803 establishments; 75 with a research site (shopping 58 · hospital 12 · hotel 5) and 9 with
+  an outline (estate 6 · campus 3). By kind: shopping 179 · office 66 · hospital 54 · hotel 31 · estate 6 · campus 3 ·
+  school 1 · government 1 · factory 1.
 - **Counts**: a building's figure is the establishments registered for VAT at its address — at least these, not every
-  company in the building, never staff, rent or sales. Colour: the LDS `count` family on 41 samples by the buildings'
-  establishments, opacity 1; the area columns of 3D step aside from zoom 13.5 so they never bury a building.
+  company in the building, never staff, rent or sales. Colour of the pins and the places' key: the LDS `count` family on 41
+  samples by the places' establishments, opacity 1; the area columns of 3D step aside from zoom 13 (where the city's
+  buildings start) and the areas' colour ends at zoom 14.5, as in Office.
 - **Held**: tab 39_SUBDISTRICT_RESOLUTION places 153 of the 4,546 district-only rows in their khwaeng (high confidence, by
   the RD address, the venue's operator or an official filing). They stay at the district level on this page until the area
   tables of company-r2 replace 30_AREA_SUMMARY and Yolk's 31_YOLK_AREA_GROUPS together, so the page and Yolk never count
-  an area differently.
+  an area differently (owner 2026-12-13 00:47, VERBATIM: “แขวง 153 แถวจะขยับพร้อม Yolk ในรอบถัดไปเลย”).
 
 ## 9. Registered capital (tried with company-r2, not shown)
 
@@ -108,3 +116,7 @@ Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่�
   the page. Options for the owner: (a) complete the capital of every juristic person from a source that allows reuse,
   then show it as the head offices' lead measure; (b) show it now with its scope in the name — the capital of juristic
   persons founded in 2022–2026 by head-office area; (c) show the found capital with its coverage beside every figure.
+- **Owner's choice** (2026-12-13 00:47, VERBATIM): “เลือก (ก) หาทุนให้ครบทุกรายจากแหล่งที่ใช้ซ้ำได้ก่อน แล้วค่อยใช้เป็นตัววัดหลัก”.
+  Next: a pilot of a reusable source on 1,000 juristic persons without a capital and 200 with one (company-r2 tab
+  47_CAPITAL_SOURCE_PILOT); a full read only after Claude approves the pilot; the head offices' lead measure on the LDS
+  `price` scale once every juristic person has a figure or a stated reason it has none.
