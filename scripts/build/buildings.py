@@ -122,7 +122,7 @@ meta = {
               'rule': 'registered VAT address ↔ the venue’s building name and house number, or a compatible address on the same road, in the same subdistrict; confidence high',
               'unresolved': V['unresolved']},
     'venueSources': V['sources'],
-    'shapes': {'drawn': 'at display time by the family massing (js/massing.js): OpenStreetMap or CityMETER Building V4 per CityMETER unit (data/building-units)',
+    'shapes': {'drawn': 'at display time by the family massing (js/massing.js): OpenStreetMap first, with its parts and podiums, and CityMETER Building V4 only where OpenStreetMap has no building (D35, js/building-choice.js; CityMETER units in data/building-units)',
                'rule': 'the building the venue point falls in, every piece of it; the buildings at the points of its research site (site.pts); the buildings inside the outline of an industrial estate or a campus (area); else the building nearest the point within 300 m',
                'groupedBy': 'venues whose points fall in the same CityMETER Building V4 piece (probe read ' + a.probe_date + ') are one place',
                'withSite': sum(1 for b in buildings if b.get('site')), 'withArea': sum(1 for b in buildings if b.get('area')),

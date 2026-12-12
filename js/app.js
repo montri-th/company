@@ -640,10 +640,15 @@ function applyScene() {
   syncXray(features);
   if (b && t.how === 'none' && state.placeReach?.id !== b.id) { state.placeReach = {id: b.id, m: PLACE_REACH_FAR_M}; refreshScene(); return; }
   if (b && t.refs.length) frameScene(b, t);
-  const top = t?.refs?.length ? Math.max(0, ...pieces.filter(p => t.refs.includes(p.id)).map(p => Number(p.height) || 0)) : 0;
-  const cm = t?.refs?.length ? pieces.filter(p => t.refs.includes(p.id)).some(p => p.source === 'cm') : false;
-  if (t) Object.assign(t, {heightM: top, cm});
-  const sig = b ? `${b.id}|${t.how}|${t.n || 0}|${Math.round(top)}|${cm}` : '';
+  // The tallest drawn piece and where its height comes from (0.4.3, D35): a CityMETER building, an OSM building with the
+  // CityMETER height of the same building (its own is OpenMapTiles' default), or OSM.
+  const mine = t?.refs?.length ? pieces.filter(p => t.refs.includes(p.id)) : [];
+  const tallest = mine.reduce((a, p) => ((Number(p.height) || 0) > (Number(a?.height) || 0) ? p : a), null);
+  const top = tallest ? Number(tallest.height) || 0 : 0;
+  const cm = mine.some(p => p.source === 'cm');
+  const heightFrom = !tallest ? '' : tallest.source === 'cm' ? 'cm' : tallest.heightSource === 'cm' ? 'osm-cm' : 'osm';
+  if (t) Object.assign(t, {heightM: top, cm, heightFrom});
+  const sig = b ? `${b.id}|${t.how}|${t.n || 0}|${Math.round(top)}|${heightFrom}` : '';
   if (sig !== state.sceneSig) {
     state.sceneSig = sig;
     if (b) { const view = $('panel-view'), y = view.scrollTop; view.innerHTML = renderBuilding(ctx(), b); view.scrollTop = y; renderLegend(); }

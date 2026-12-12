@@ -71,9 +71,12 @@ Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ 
   carry the id (`meta.links.unresolved`, with the reason).
 - **Drawing** (0.4.0; owner 2026-12-13 00:47, VERBATIM: “การแสดงอาคาร 3 มิติในแผนที่ควรดูตัวอย่างของ [Office] หรือ
   [Hospital] … พวก venue บางแห่งบางประเภทที่ผูกหลายอาคารเป็น campus หรือ site ก็ให้แสดงตามนั้นด้วย”): the file carries no
-  shape. The page draws the city's buildings as the family does (`js/massing.js`: OpenStreetMap, or CityMETER Building V4
-  inside a CityMETER unit, `data/building-units`, read while the map draws) and the open place in the LDS `map.activeLayer`
-  colour, by the first rule that applies: (1) an industrial estate or a campus — the buildings inside its outline in its
+  shape. The page draws the city's buildings as the family does (`js/massing.js`, read while the map draws), OpenStreetMap
+  first since 0.4.3 (Shopping Center's D35; owner 2026-12-13 02:17, VERBATIM: “Building 3d ใช้ OSM ก่อน V4 ถ้า LOD สูงกว่า
+  เรามี dataset ที่มีวิธีจัดการเรื่องนี้แล้วนะ เราทำแบบที่เคยทำได้มั้ย”): every OSM building, its parts and podium when OSM maps
+  them, a default OSM height replaced by the CityMETER Building V4 height of the same building, and a CityMETER Building V4
+  building (`data/building-units`) only where no OSM building stands for it or within 20 m of it. The open place is drawn in
+  the LDS `map.activeLayer` colour, by the first rule that applies: (1) an industrial estate or a campus — the buildings inside its outline in its
   own dataset (`area.ring`: Industrial Estate `boundaries.geojson`, University `campus.json`); (2) a research site of its
   own demo — the buildings at the site's points (`site.pts`: Shopping Center `venue-sites.json`, Hospital and Hotel
   `siteGroups`, Government Office `sites.json`, Factory `factory-sites.json`); (3) the building its point falls in, every
