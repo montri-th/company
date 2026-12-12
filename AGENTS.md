@@ -30,6 +30,7 @@ hold the history of each rule). This file keeps the rules that bind this reposit
 ## Shared shell
 
 - `js/shell/` is citymeter-shell (`js/shell/manifest.json`), the same bytes in every CityMETER demo; change it in every repository at once.
+- Since release 0.1.2 (citymeter-shell 0.7.0, 2026-12-12; time-series plan TS-02, TS-03 and TS-05 in the hub's docs/time-series, on the owner's approval of the plan) the shell carries time: `t` in the address (`yyyy` or `yyyy-mm`, Christian era, after `m`; an invalid value is dropped) and the trend panel `js/shell/trend.js` with `trend.css`. This page shows no trend panel yet: nothing loads `js/shell/trend.js` or `trend.css` until the demo has a trend file of its own. 0.7.0 adds `js/shell/trend.js` and `trend.css` and changes `js/shell/url.js`, its manifest and `tests/shell.test.js`; nothing else changes here.
 
 ## Release and publication
 
