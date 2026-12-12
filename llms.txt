@@ -4,4 +4,4 @@
 - Page: https://montri-th.github.io/company/ (English: ?lang=en)
 - Product statement: PRODUCT_STATEMENT.md
 - Method: DATA_METHOD.md
-- Data: data/index.json (areas), data/frames/<ABBR>.json (subdistrict outlines and top lists), data/series.json (time series), data/companies.json (multi-branch juristic persons), data/buildings.json (189 buildings — shopping centers and office buildings — matched to the VAT establishments registered at their address, with CityMETER Building V4 shapes; at least these, not every company in a building)
+- Data: data/index.json (areas), data/frames/<ABBR>.json (subdistrict outlines and top lists), data/series.json (time series), data/companies.json (multi-branch juristic persons), data/buildings.json (341 buildings and places — shopping centers, office buildings, hospitals, hotels, industrial estates, factories, universities, a school and a government office — matched to the 11,803 VAT establishments registered at their address, with CityMETER Building V4 shapes or a pin; at least these, not every company in a building)

@@ -55,28 +55,56 @@ CityMETER production base info (codes, Thai and English names) and outlines (`gr
 read 12 Dec 2026, simplified with mapshaper (`interval=20` m in Bangkok, 70 m elsewhere, `keep-shapes`). The province
 outlines are the family's file. Outlines are for navigation and reading, not legal boundaries.
 
-## 8. Buildings (0.2.0)
+## 8. Buildings and places (0.2.0, 0.3.0)
 
 Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ อาคารสำนักงาน, venue, shopping center, hospital หรือ อื่นๆด้วย”.
 
-- **Links** (Observed fact within its rule): the sheet's tab 37_BUILDING_LINKS (company-r1) joins 7,679 VAT establishments
-  to 195 venues of two CityMETER datasets — research.TH.shopping (`SC-`/`VN-` ids, 165) and research.TH.office (`OFF-`,
-  30) — when the registered VAT address carries the venue's building name and house number, or a compatible address on
-  the same road, in the same subdistrict; confidence high. Joined by venue id only, never by a name.
-- **Points and names** come from the venues' own demos at pinned commits (`meta.venueSources`): montri-th/shoppingcenter
-  `data/venues.json`, montri-th/office `data/offices.json`. Five venues (6 rows) are not drawn: two ids are not in the
-  Shopping Center file and three have no point (`meta.links.unresolved`).
+- **Links** (Observed fact within its rule): tab 37_BUILDING_LINKS (company-r1, 7,679 rows, 195 venues of Shopping Center
+  and Office) and tab 40_BUILDING_LINKS_R2 (company-r2, written by ChatGPT 13 Dec 2026, 4,157 rows, 170 more venues: office
+  3,877 rows · shopping 124 · hospital 67 · hotel 59 · industrial estate 17 · factory 6 · university 5 · school 1 ·
+  government office 1) join a VAT establishment to a venue when the registered VAT address carries the venue's building
+  name and house number, or a compatible address on the same road, in the same subdistrict; confidence high. The two tabs
+  share no row and no venue. Joined by venue id only, never by a name.
+- **Points and names** come from each venue's own demo at a pinned commit (`meta.venueSources`; `scripts/build/venues.py`
+  lists the file and the address `e=<item>:<key>` of each dataset). 22 venues
+  (33 rows) are not drawn: their demo has no point for them, or does not
+  carry the id (`meta.links.unresolved`, with the reason).
 - **Shapes** (`scripts/build/footprints.py`, `scripts/build/buildings.py`): CityMETER Building V4 read from the production
   API (`building/detailMvt`, version V4, 13 Dec 2026) round each point. Office: the piece the point falls in when its
   estimated floors reach 60 % of the Office dataset's floors, else the tallest piece within 40 m that does. Shopping: the
   piece the point falls in when it covers at least 1,000 m², else the largest piece within 25 m when it covers at least
-  5,000 m². Otherwise the building is a pin at its point — never a neighbour's shape by guess (158 shapes, 31 pins).
-  Venues whose shape is the same piece are one building (CentralWorld and its office tower). Height: the piece's
-  `height_m`, else estimated floors × 3.5 m, at least 6 m.
+  5,000 m². Hospital: the piece the point falls in when it covers at least 1,000 m². Hotel and government office: at least
+  300 m². Otherwise the building is a pin at its point — never a neighbour's shape by guess. An industrial estate, a
+  factory, a university campus or a school is a **site**, not one building: always a pin, and its figure belongs to the whole
+  site. Venues whose shape is the same piece are one building (CentralWorld and its office tower; Two Pacific Place's two
+  office records). Height: the piece's `height_m`, else estimated floors × 3.5 m, at least 6 m.
+- **Result**: 341 buildings and places, 240 with a shape and 101 pins, 11,803 establishments.
+  By kind (venues · with a shape): hospital 54 · 16 · estate 6 · 0 · hotel 31 · 19 · campus 3 · 0 · office 67 · 58 · shopping 179 · 148 · school 1 · 0 · government 1 · 1 · factory 1 · 0.
 - **Counts**: a building's figure is the establishments registered for VAT at its address — at least these, not every
   company in the building, never staff, rent or sales. Colour: the LDS `count` family on 41 samples by the buildings'
   establishments, opacity 1; the area columns of 3D step aside from zoom 13.5 so they never bury a building.
-- **Next** (company-r2, written by ChatGPT 13 Dec 2026): tab 40_BUILDING_LINKS_R2 adds 4,157 links to 170 venues of more
-  datasets (office, shopping, hospital, hotel, industrial estate, factory, university, school, government) and tab
-  39_SUBDISTRICT_RESOLUTION places 153 of the 4,546 district-only rows in their khwaeng; neither is in 0.2.0.
+- **Held**: tab 39_SUBDISTRICT_RESOLUTION places 153 of the 4,546 district-only rows in their khwaeng (high confidence, by
+  the RD address, the venue's operator or an official filing). They stay at the district level on this page until the area
+  tables of company-r2 replace 30_AREA_SUMMARY and Yolk's 31_YOLK_AREA_GROUPS together, so the page and Yolk never count
+  an area differently.
 
+## 9. Registered capital (tried with company-r2, not shown)
+
+Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่าจะดูทุนจดทะเบียนรวมในแต่ละพื้นที่เป็นหลักด้วยมั้ย ส่วนสาขาก็ดูจำนวนสาขา … ลองปรับดูนะครับ”.
+
+- **Source** (Observed fact): ChatGPT matched DBD open data (data.go.th, DGA Open Government License v1.0, and Open DBD)
+  to the 761,276 juristic persons by the 13-digit number: tab 42_REGISTERED_CAPITAL, six companion files P1–P6
+  (company-r2). A capital is found for 218,834 (28.75 %): 200,293 from a founding record (the capital at founding,
+  “ทุน ณ จดตั้ง”, not today's registered capital), 18,478 from a dissolution record (2022–2026), 63 from a registry read. Claude's recount by head-office area equals tab 43_CAPITAL_AREA_SUMMARY in all 8,321
+  areas with head offices (0 differences): 1,407,309,568,827 baht over 218,833 head offices.
+- **Coverage** (Observed fact): 23.05 % (Trat) to 39.89 % (Prachin Buri) of head offices by province; Bangkok 23.66 %.
+  The founding records found are of 2015–2016 and 2022–2026 only (13,185 · 15,651 · 35,182 · 39,137 · 39,403 · 34,950 ·
+  22,784 by year), so juristic persons founded in 2017–2021 or before 2015 have no capital here.
+- **QA** (tab 44_CAPITAL_QA, flags only, values unchanged): 18,478 dissolution records, 14 capitals under 1,000 baht,
+  10 above ten times the 99.9th percentile of their legal form, 1 partnership above 1,000 million baht. Without the flagged
+  ones: 200,334 head offices, 1,291,505,971,669 baht (26.3 % of head offices).
+- **Inference**: a map of these sums shows mostly where companies were founded in 2015–2016 and 2022–2026, not the
+  registered capital of an area's head offices; as the lead measure it would overstate what is known. Nothing of it is on
+  the page. Options for the owner: (a) complete the capital of every juristic person from a source that allows reuse,
+  then show it as the head offices' lead measure; (b) show it now with its scope in the name — the capital of juristic
+  persons founded in 2022–2026 by head-office area; (c) show the found capital with its coverage beside every figure.

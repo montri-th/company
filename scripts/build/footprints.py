@@ -53,7 +53,16 @@ def polys_near(lon, lat, code, radius=40, z=16):
         seen.add(key); uniq.append(o)
     return uniq
 from concurrent.futures import ThreadPoolExecutor
-V = json.load(open('build/venues195.json'))
+import argparse
+ap = argparse.ArgumentParser()
+ap.add_argument('--venues', default='build/venues-all.json', help='scripts/build/venues.py output (or a plain list)')
+ap.add_argument('--reuse', default=None, help='an earlier probe: venues already in it are not read again')
+ap.add_argument('--out', default='build/footprint-probe.json')
+args = ap.parse_args()
+V = json.load(open(args.venues))
+V = V['venues'] if isinstance(V, dict) else V
+done = {r['id']: r for r in json.load(open(args.reuse))} if args.reuse else {}
+V = [v for v in V if v['id'] not in done]
 def one(v):
     if not (v.get('lat') and v.get('lon')): return {**v, 'pointSub': None, 'cands': []}
     code = sub_at(v['lon'], v['lat']) or v['sub']
@@ -63,5 +72,5 @@ def one(v):
     return {**v, 'pointSub': code, 'cands': [], 'error': err}
 with ThreadPoolExecutor(max_workers=12) as pool:
     res = list(pool.map(one, V))
-json.dump(res, open('build/footprint-probe.json', 'w'), ensure_ascii=False)
-print('done', len(res), 'errors', sum(1 for r in res if r.get('error')))
+json.dump(list(done.values()) + res, open(args.out, 'w'), ensure_ascii=False)
+print('read', len(res), 'reused', len(done), 'errors', sum(1 for r in res if r.get('error')))

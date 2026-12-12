@@ -16,8 +16,15 @@ Exports are not committed (README of the repository); their SHA-256 are in `data
 
 Run with `SITE=<repository root>` from a working folder that holds `gaz/`, `geom/`, `raw/` and `build/`.
 
-## Buildings (0.2.0)
+## Buildings and places (0.2.0, 0.3.0)
 
-1. `python3 <repo>/scripts/build/footprints.py` (run from the work folder that holds `build/venues195.json`, the outlines in `geom/` and the base info in `gaz/` — `CM_BASE_GLOB` overrides `gaz/base-*.json`) reads CityMETER Building V4 round each venue point from the production API and writes `build/footprint-probe.json`.
-2. `python3 scripts/build/buildings.py --links <master export.xlsx> --names <vat_coded.tsv> --shopping <shoppingcenter data/venues.json> --office <office data/offices.json> --probe build/footprint-probe.json --shopping-commit <sha> --office-commit <sha> --probe-date YYYY-MM-DD` writes `data/buildings.json` (rules in `DATA_METHOD.md` §8).
+Run from the work folder that holds `gaz/`, `geom/`, `vat_coded.tsv`, the master export and the company-r2 companion export
+(never committed), with the family demos cloned side by side in `<fam>` at the commits to pin.
 
+1. `python3 <repo>/scripts/build/venues.py --links <master export.xlsx> --links2 <companion export.xlsx> --fam <fam> --out build/venues-all.json`
+   resolves every venue of 37_BUILDING_LINKS and 40_BUILDING_LINKS_R2 in its own demo (point, names, kind, page) and
+   records each demo's commit.
+2. `python3 <repo>/scripts/build/footprints.py --venues build/venues-all.json [--reuse <earlier probe>] --out build/footprint-probe-r2.json`
+   reads CityMETER Building V4 round each venue point from the production API (`CM_BASE_GLOB` overrides `gaz/base-*.json`).
+3. `python3 <repo>/scripts/build/buildings.py --links <master export.xlsx> --links2 <companion export.xlsx> --venues build/venues-all.json --names vat_coded.tsv --probe build/footprint-probe-r2.json --probe-date YYYY-MM-DD --out <repo>/data/buildings.json`
+   writes `data/buildings.json` (rules in `DATA_METHOD.md` §8).
