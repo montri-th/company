@@ -14,12 +14,16 @@
  */
 import {DATA_FILL_BEFORE} from './shell/map-style.js';
 
-export const SOURCES = Object.freeze({provinces: 'co-provinces', units: 'co-units'});
+export const SOURCES = Object.freeze({provinces: 'co-provinces', units: 'co-units', buildings: 'co-buildings', buildingPins: 'co-building-pins'});
 export const LAYERS = Object.freeze({
   provinceFill: 'co-province-fill', provinceHatch: 'co-province-nodata', provinceLine: 'co-province-line', provinceHover: 'co-province-hover',
   provinceSelected: 'co-province-selected', unitFill: 'co-unit-fill', unitHatch: 'co-unit-nodata', unitLine: 'co-unit-line',
   unitHover: 'co-unit-hover', unitSelected: 'co-unit-selected', provinceColumns: 'co-province-3d', unitColumns: 'co-unit-3d',
+  buildings: 'co-building-3d', buildingPins: 'co-building-pin', buildingSelected: 'co-building-selected',
 });
+/** Buildings (0.2.0) appear from this zoom; from BUILDING_CLOSE the area columns step aside so they never bury them. */
+export const BUILDING_MIN_ZOOM = 12;
+export const BUILDING_CLOSE = 13.5;
 const HATCH = 'co-nodata-hatch';
 export const UNIT_LABEL_MIN_ZOOM = 6.5;
 const EMPTY = {type: 'FeatureCollection', features: []};
@@ -45,7 +49,7 @@ export function hatchImage(ground = '#D5DAD6', stroke = '#7D877F', size = 8) {
 const fs = (key, on, off) => ['case', ['boolean', ['feature-state', key], false], on, off];
 
 /** Add the sources and layers to a loaded style (called again after every theme change). */
-export function installLayers(map, {provinces}) {
+export function installLayers(map, {provinces, buildings = null}) {
   const before = map.getLayer(DATA_FILL_BEFORE) ? DATA_FILL_BEFORE : undefined;
   if (!map.hasImage(HATCH)) map.addImage(HATCH, hatchImage(cssVar('--data-no-data', '#D5DAD6'), cssVar('--data-zero-outline', '#7D877F')));
   map.addSource(SOURCES.provinces, {type: 'geojson', data: provinces || EMPTY, promoteId: 'id'});
@@ -77,6 +81,23 @@ export function installLayers(map, {provinces}) {
     paint: {'line-color': selected, 'line-width': 3, 'line-opacity': fs('selected', 1, 0)}});
   map.addLayer({id: LAYERS.unitSelected, type: 'line', source: SOURCES.units,
     paint: {'line-color': selected, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2.6, 14, 4.2], 'line-opacity': fs('selected', 1, 0)}});
+  // Buildings of 37_BUILDING_LINKS (0.2.0): CityMETER Building V4 footprints raised to their height in the colour of their
+  // count (the LDS `count` family, 41 samples, opacity 1); a building without a sure footprint is a pin at its venue point.
+  map.addSource(SOURCES.buildings, {type: 'geojson', data: buildings?.footprints || EMPTY, promoteId: 'id', attribution: buildings?.credit || ''});
+  map.addSource(SOURCES.buildingPins, {type: 'geojson', data: buildings?.pins || EMPTY, promoteId: 'id'});
+  map.addLayer({id: LAYERS.buildings, type: 'fill-extrusion', source: SOURCES.buildings, minzoom: BUILDING_MIN_ZOOM,
+    paint: {'fill-extrusion-color': ['get', 'fill'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true}});
+  map.addLayer({id: LAYERS.buildingSelected, type: 'line', source: SOURCES.buildings, minzoom: BUILDING_MIN_ZOOM,
+    paint: {'line-color': selected, 'line-width': 3.2, 'line-opacity': fs('selected', 1, 0)}});
+  map.addLayer({id: LAYERS.buildingPins, type: 'circle', source: SOURCES.buildingPins, minzoom: BUILDING_MIN_ZOOM,
+    paint: {'circle-color': ['get', 'fill'], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 8],
+      'circle-stroke-color': fs('selected', selected, ink), 'circle-stroke-width': fs('selected', 3, 1.4)}});
+}
+
+/** The buildings on the map: {footprints, pins} as GeoJSON (feature id and property `id` = the building's id). */
+export function setBuildings(map, buildings) {
+  map.getSource(SOURCES.buildings)?.setData(buildings?.footprints || EMPTY);
+  map.getSource(SOURCES.buildingPins)?.setData(buildings?.pins || EMPTY);
 }
 
 /** Replace the units on the map with one province's outlines (or none). */

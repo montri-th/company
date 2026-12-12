@@ -8,6 +8,7 @@ with ten or more establishments by province. 2D, or 3D columns in the same LDS c
 - Live: https://montri-th.github.io/company/ · https://citymeter.pages.dev/company/
 - Product statement: `PRODUCT_STATEMENT.md` · method: `DATA_METHOD.md` · rules for agents: `AGENTS.md` · handoff: `handoff/`
 - Data build: `scripts/build/README.md` (the research sheet and its exports are never committed)
+- 0.2.0: 3D buildings — 189 shopping centers and office buildings from the sheet's 37_BUILDING_LINKS, each with the VAT establishments registered at its address (`DATA_METHOD.md` §8, `scripts/build/buildings.py`)
 
 ```
 npm start        # http://127.0.0.1:4173/

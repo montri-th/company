@@ -10,12 +10,13 @@
  * Colours: the LDS `count` family on 41 samples by rank among the areas on screen; 3D raises the same colours as columns.
  */
 import {THAILAND, MIN_ZOOM, thailandShift} from './bounds.js';
-import {registerDataNames} from './lang.js';
+import {registerDataNames, keepDataNames} from './lang.js';
 import {decodeIndex, decodeCompanies, search, unitValue, valueOf} from './model.js';
 import {MEASURES, DEFAULT_MEASURE, measureOf, nameOf, unitWord, L, isEnglish} from './measures.js';
-import {renderCountry, renderProvince, renderDistrict, renderUnit, renderCompany, tableRows, renderTable, esc, num, provinceName, districtName, unitName} from './panel.js';
+import {renderCountry, renderProvince, renderDistrict, renderUnit, renderCompany, renderBuilding, buildingName, tableRows, renderTable, esc, num, provinceName, districtName, unitName} from './panel.js';
 import {rampFor, rampLegendHTML} from './scales.js';
-import {installLayers, setUnitOutlines, paintStates, flag, installAreaLabels, setColumns, SOURCES, LAYERS} from './maplayers.js';
+import {installLayers, setUnitOutlines, paintStates, flag, installAreaLabels, setColumns, setBuildings, SOURCES, LAYERS, BUILDING_CLOSE} from './maplayers.js';
+import {CM_ATTRIBUTION} from './shell/building-units.js';
 import {loadMapLibrary} from './shell/vendors.js';
 import {buildMapStyle} from './shell/map-style.js';
 import {guardRetainedTiles, guardElevationFreeze, mapBudget, budgetPixelRatio, watchContext} from './shell/maplibre-guard.js';
@@ -39,11 +40,12 @@ const state = {
   map: null, loaded: false, mapTheme: '', view3d: false, budget: mapBudget(),
   provinceLabels: null, unitLabels: null, hoverProvince: null, hoverUnit: null, selUnit: null, openProvince: null,
   tableOpen: false, page: 0, lastFit: '', legend: null, fills: {p: new Map(), u: new Map()},
+  buildings: null, buildingsLoading: null, buildingId: '', buildingLabels: null, hoverBuilding: null, selBuilding: null, columnsClose: false,
 };
 
 /* ---------- address ---------- */
 const nav = createNavigator(createCodec({
-  dataset: 'company', levels: ['P', 'D', 'S'], place: {province: 'province', D: 'district', S: 'sub'}, networks: {company: 'company'}, filters: [],
+  dataset: 'company', levels: ['P', 'D', 'S'], place: {province: 'province', D: 'district', S: 'sub'}, items: {building: 'building'}, networks: {company: 'company'}, filters: [],
   provinceOf: (code, kind) => {
     if (!state.index) return '';
     if (kind === 'S') { const i = state.index.byCode.get(code); return i == null ? '' : state.index.units.p[i]; }
@@ -58,6 +60,7 @@ function ownParams() {
   if (state.level === 'district') p.set('district', state.district);
   if (state.level === 'unit') p.set('sub', state.index.units.code[state.unit]);
   if (state.companyId) p.set('company', state.companyId);
+  if (state.buildingId) p.set('building', state.buildingId);
   if (state.measure !== DEFAULT_MEASURE) p.set('metric', state.measure);
   if (state.view3d) p.set('view3d', '1');
   if (state.tableOpen) p.set('view', 'table');
@@ -83,13 +86,24 @@ function restore(own) {
   state.companyId = /^\d{13}$/.test(co || '') && state.level === 'country' ? co : '';
   state.company = null;
   if (state.companyId) loadCompanies().then(() => { state.company = state.companies?.byId.get(state.companyId) || null; if (!state.company) state.companyId = ''; update(); });
+  const building = own.get('building');
+  state.buildingId = building && /^[A-Z]{2,3}-[\w-]+$/.test(building) ? building : '';
+  if (state.buildingId) loadBuildings().then(b => {
+    const x = b?.byId.get(state.buildingId);
+    state.buildingId = x ? x.id : '';
+    if (x && x.u >= 0 && state.level === 'country' && !state.company) { state.level = 'unit'; state.province = x.p; state.district = x.d; state.unit = x.u; }
+    update();
+    if (x) frameBuilding(x);
+  });
   state.page = 0;
 }
 
 /* ---------- context ---------- */
 const measure = () => measureOf(state.measure);
 const ctx = () => ({index: state.index, measure: measure(), level: state.level, province: state.province, district: state.district, unit: state.unit,
-  company: state.company, series: state.series, frame: state.frames.get(state.province) || null, frameReady: state.frames.has(state.province)});
+  company: state.company, series: state.series, frame: state.frames.get(state.province) || null, frameReady: state.frames.has(state.province),
+  buildings: state.buildings, companiesById: state.companies?.byId || null});
+const openBuildingRecord = () => (state.buildingId && state.buildings ? state.buildings.byId.get(state.buildingId) || null : null);
 
 /* ---------- theme ---------- */
 const theme = () => document.documentElement.dataset.theme;
@@ -109,6 +123,7 @@ function applyTheme() {
 function go(level, {province = '', district = '', unit = -1} = {}) {
   state.level = level; state.province = province; state.district = district; state.unit = unit; state.page = 0;
   if (level !== 'country') { state.company = null; state.companyId = ''; }
+  state.buildingId = '';
   update({fit: true});
   if (level !== 'country') openMobilePanel();
 }
@@ -127,7 +142,7 @@ async function openCompany(id) {
   await loadCompanies();
   const co = state.companies?.byId.get(String(id));
   if (!co) return;
-  state.company = co; state.companyId = co.id;
+  state.company = co; state.companyId = co.id; state.buildingId = '';
   state.level = 'country'; state.province = ''; state.district = ''; state.unit = -1; state.page = 0;
   update({fit: true});
   openMobilePanel();
@@ -145,20 +160,23 @@ function update({fit = false, fromHistory = false} = {}) {
   const c = ctx();
   renderCrumbs();
   const view = $('panel-view');
-  view.innerHTML = state.company ? renderCompany(c, state.company)
+  const building = openBuildingRecord();
+  view.innerHTML = building ? renderBuilding(c, building)
+    : state.company ? renderCompany(c, state.company)
     : state.level === 'unit' ? renderUnit(c, state.unit)
     : state.level === 'district' ? renderDistrict(c, state.district)
     : state.level === 'province' ? renderProvince(c, state.province) : renderCountry(c);
   $('measure').value = state.measure;
   $('measure').disabled = Boolean(state.company);
   renderTablePanel();
-  document.title = pageTitle(state.company ? state.company.n
+  document.title = pageTitle(building ? buildingName(building) : state.company ? state.company.n
     : state.level === 'unit' ? unitName(state.index, state.unit)
     : state.level === 'district' ? districtName(state.index.districtByCode.get(state.district))
     : state.level === 'province' ? provinceName(state.index.provinceById.get(state.province)) : 'Company');
   $('announcement').textContent = state.company ? state.company.n : `${state.level === 'country' ? L('ทั้งประเทศ', 'Thailand') : document.title} · ${nameOf(measure())}`;
   if (!fromHistory) save();
   if (state.level !== 'country') ensureFrame(state.province);
+  if ((state.level !== 'country' || state.company) && !state.buildings) loadBuildings();
   paintMap({fit});
 }
 function renderCrumbs() {
@@ -173,12 +191,16 @@ function renderCrumbs() {
     sel.sub = {id: u.code[i], name: unitName(ix, i), province: u.p[i], district: u.d[i], districtName: districtName(d)};
   }
   if (state.company) sel.network = {id: state.company.id, name: state.company.n};
+  const b = openBuildingRecord();
+  if (b) sel.site = {id: b.id, name: buildingName(b), province: state.province};
   const crumbs = buildBreadcrumb(sel, {dataset: 'company', provinceByCode: code => {
     const q = ix.provinceById.get(code);
     return q ? {code: q.id, th: provinceName(q)} : null;
   }, areaWord: code => (code === 'BKK' ? L('เขต', '') : L('อำเภอ', '')), subWord: code => (code === 'BKK' ? L('แขวง', '') : L('ตำบล', ''))});
   if (EN) crumbs[0].label = 'Thailand';
   $('crumbs').innerHTML = renderBreadcrumb(crumbs);
+  // A juristic person's or a building's registered Thai name stays Thai on the English page (never machine-translated).
+  if (EN) for (const e of $('crumbs').querySelectorAll('[data-action="crumb-network"], [data-action="crumb-site"], .crumb-current')) if (/[\u0E00-\u0E7F]/.test(e.textContent)) { e.lang = 'th'; e.setAttribute('translate', 'no'); }
 }
 
 /* ---------- table ---------- */
@@ -224,7 +246,7 @@ function computeFills() {
     const byValue = new Map(model.levels.map(l => [l.value, l]));
     const h = heightScale(measured, 260000);
     for (const [id, v] of vals) if (v > 0) pf.set(id, {fill: byValue.get(v)?.fill, h: h(v)}); else if (state.company) pf.set(id, {nodata: false});
-    title = state.company ? `${L('สถานประกอบการของ', 'Establishments of')} ${state.company.n}` : `${L('จังหวัด', 'Provinces')} · ${nameOf(m)}`;
+    title = state.company ? L(`สถานประกอบการของ ${state.company.n}`, 'Establishments of this juristic person') : `${L('จังหวัด', 'Provinces')} · ${nameOf(m)}`;
   } else {
     const list = ix.unitsByProvince.get(state.province) || [];
     const vals = list.map(i => [i, unitValue(ix, m.key, i)]);
@@ -243,6 +265,9 @@ function renderLegend() {
   const {model, title} = state.legend || {};
   $('legend-title').textContent = model ? `${title} (${model.unit})` : title || '';
   $('legend-body').innerHTML = model?.levels?.length ? rampLegendHTML(model) : `<span class="hint">${esc(L('ไม่มีค่าที่นับได้', 'Nothing counted'))}</span>`;
+  // 0.2.0: where the open province has matched buildings, their own 41-sample key (a different count, a different ramp).
+  const bm = state.buildings?.model, here = state.level !== 'country' && state.buildings?.byProvince.get(state.province)?.length;
+  if (bm?.levels?.length && here) $('legend-body').insertAdjacentHTML('beforeend', `<div class="legend-block co-building-key"><span class="legend-title">${esc(L('อาคาร · สถานประกอบการที่จด VAT (แห่ง)', 'Buildings · VAT establishments'))}</span>${rampLegendHTML(bm)}</div>`);
 }
 
 /* ---------- map ---------- */
@@ -261,7 +286,10 @@ function paintMap({fit = false} = {}) {
     state.shownFrame = ''; state.selUnit = null; state.hoverUnit = null;
   }
   if (frame) paintStates(map, SOURCES.units, frame.features.map(f => f.id), state.fills.u);
-  setColumns(map, state.view3d, state.level === 'country');
+  applyColumns();
+  const bid = openBuildingRecord()?.id || null;
+  for (const src of [SOURCES.buildings, SOURCES.buildingPins]) flag(map, src, 'selected', bid, state.selBuilding);
+  state.selBuilding = bid;
   flag(map, SOURCES.provinces, 'open', state.level !== 'country' ? state.province : null, state.openProvince);
   state.openProvince = state.level !== 'country' ? state.province : null;
   if (frame) {
@@ -307,6 +335,13 @@ function cameraPadding() {
 function renderLabels() {
   if (!state.provinceLabels || !state.unitLabels) return;
   const ix = state.index, m = measure();
+  if (state.buildingLabels) {
+    const list = state.level === 'country' || !state.buildings ? [] : state.buildings.byProvince.get(state.province) || [];
+    const sel = openBuildingRecord()?.id;
+    state.buildingLabels.update(list.map(b => ({id: b.id, name: buildingName(b), lang: EN && !b.nameEn ? 'th' : '', value: num(b.est),
+      title: `${buildingName(b)} · ${num(b.est)} ${L('สถานประกอบการที่จด VAT', 'VAT establishments')}`, center: [b.lon, b.lat], state: 'measured', swatch: b.fill,
+      selected: b.id === sel, rank: b.id === sel ? Infinity : b.est})).sort((a, c) => c.rank - a.rank));
+  }
   if (state.level === 'country') {
     const items = ix.provinces.map(p => {
       const v = state.company ? (state.company.byProvince.get(p.id) || 0) : valueOf(m.key, p);
@@ -342,6 +377,7 @@ const PARTIAL = {
   'data/provinces.geojson': ['ขอบจังหวัด', 'แผนที่ไม่แสดงขอบจังหวัด ตารางและแผงข้อมูลยังใช้ได้', 'Province outlines', 'The map shows no province outlines; the panel and the table still work'],
   'data/series.json': ['อนุกรมเวลา', 'แผงไม่แสดงกราฟรายเดือนและรายปี', 'Time series', 'The panel shows no monthly or yearly charts'],
   'data/companies.json': ['รายชื่อนิติบุคคลหลายสาขา', 'ค้นหานิติบุคคลไม่ได้ ข้อมูลพื้นที่ยังใช้ได้', 'Multi-branch juristic persons', 'Juristic persons cannot be searched; the areas still work'],
+  'data/buildings.json': ['อาคาร', 'แผนที่ไม่แสดงอาคาร 3 มิติ ข้อมูลพื้นที่ยังใช้ได้', 'Buildings', 'The map shows no 3D buildings; the areas still work'],
   frames: ['ขอบตำบลและแขวง', 'บางจังหวัดไม่แสดงขอบตำบล/แขวงบนแผนที่ ตารางยังใช้ได้', 'Subdistrict outlines', 'Some provinces show no subdistrict outlines on the map; the table still works'],
 };
 function partial(key) {
@@ -350,9 +386,75 @@ function partial(key) {
 }
 function loadCompanies() {
   if (state.companies) return Promise.resolve(state.companies);
-  state.companiesLoading ||= fetchJSON(`data/companies.json${V}`).then(j => (state.companies = decodeCompanies(j)))
+  state.companiesLoading ||= fetchJSON(`data/companies.json${V}`).then(j => { state.companies = decodeCompanies(j); keepDataNames(state.companies.list.map(c => c.n)); return state.companies; })
     .catch(e => { state.companiesLoading = null; partial('data/companies.json'); console.warn(e); return null; });
   return state.companiesLoading;
+}
+/** data/buildings.json (0.2.0): the buildings of 37_BUILDING_LINKS, each with its establishments, decoded once. */
+function decodeBuildings(json) {
+  const ix = state.index;
+  const list = json.buildings.map(b => {
+    const u = ix.byCode.get(b.s);
+    return {...b, u: u ?? -1, p: u != null ? ix.units.p[u] : '', d: u != null ? ix.units.d[u] : ''};
+  });
+  const byId = new Map();
+  for (const b of list) { byId.set(b.id, b); for (const v of b.venues) if (!byId.has(v.id)) byId.set(v.id, b); }
+  const group = key => {
+    const m = new Map();
+    for (const b of list) { const k = key(b); if (k === '' || k === -1) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(b); }
+    return m;
+  };
+  const byCompany = new Map();
+  for (const b of list) {
+    const per = new Map();
+    for (const [t] of b.links) per.set(t, (per.get(t) || 0) + 1);
+    for (const [t, n] of per) { if (!byCompany.has(t)) byCompany.set(t, []); byCompany.get(t).push([b, n]); }
+  }
+  for (const arr of byCompany.values()) arr.sort((a, c) => c[1] - a[1]);
+  const model = rampFor(list.map(b => b.est), {scaleId: 'count', unit: L('แห่ง', 'establishments'), format: v => num(v)});
+  const byValue = new Map(model.levels.map(l => [l.value, l]));
+  for (const b of list) b.fill = byValue.get(b.est)?.fill || model.levels[model.levels.length - 1]?.fill;
+  const footprints = {type: 'FeatureCollection', features: list.filter(b => b.fp).map(b => ({type: 'Feature', properties: {id: b.id, fill: b.fill, h: b.h},
+    geometry: b.fp.length === 1 ? {type: 'Polygon', coordinates: [b.fp[0]]} : {type: 'MultiPolygon', coordinates: b.fp.map(r => [r])}}))};
+  const pins = {type: 'FeatureCollection', features: list.filter(b => !b.fp).map(b => ({type: 'Feature', properties: {id: b.id, fill: b.fill}, geometry: {type: 'Point', coordinates: [b.lon, b.lat]}}))};
+  return {meta: json.meta, names: json.names, list, byId, byProvince: group(b => b.p), byDistrict: group(b => b.d), byUnit: group(b => b.u), byCompany, model,
+    geo: {footprints, pins, credit: CM_ATTRIBUTION}};
+}
+function loadBuildings() {
+  if (state.buildings) return Promise.resolve(state.buildings);
+  if (!state.index) return Promise.resolve(null);
+  state.buildingsLoading ||= fetchJSON(`data/buildings.json${V}`).then(json => {
+    state.buildings = decodeBuildings(json);
+    keepDataNames(state.buildings.list.filter(b => !b.nameEn).map(b => b.name));
+    if (state.map && state.loaded) setBuildings(state.map, state.buildings.geo);
+    update();
+    return state.buildings;
+  }).catch(e => { state.buildingsLoading = null; partial('data/buildings.json'); console.warn(e); return null; });
+  return state.buildingsLoading;
+}
+async function openBuilding(id) {
+  const all = await loadBuildings();
+  const b = all?.byId.get(String(id));
+  if (!b) return;
+  state.company = null; state.companyId = '';
+  if (b.u >= 0) { state.level = 'unit'; state.province = b.p; state.district = b.d; state.unit = b.u; }
+  state.buildingId = b.id; state.page = 0;
+  update();
+  openMobilePanel();
+  $('panel-view').scrollTop = 0;
+  frameBuilding(b);
+}
+function frameBuilding(b) {
+  if (!state.map) return;
+  state.lastFit = `building:${b.id}`;
+  state.map.easeTo({center: [b.lon, b.lat], zoom: b.fp ? 16.3 : 16, pitch: 55, bearing: -14, padding: cameraPadding(), duration: reduced() ? 0 : 900});
+}
+function closeBuilding() { state.buildingId = ''; update(); }
+/** Area columns in 3D give way to the buildings from BUILDING_CLOSE (a 4 km column would bury a 200 m tower). */
+function applyColumns() {
+  if (!state.map) return;
+  state.columnsClose = state.level !== 'country' && state.map.getZoom() >= BUILDING_CLOSE;
+  setColumns(state.map, state.view3d && !state.columnsClose, state.level === 'country');
 }
 async function ensureFrame(code) {
   if (!code || state.frames.has(code)) return state.frames.get(code);
@@ -363,7 +465,7 @@ async function ensureFrame(code) {
     state.framesLoading.delete(code);
     if (state.province === code) {
       paintMap({fit: false});
-      if ((state.level === 'unit' || state.level === 'district') && !state.company) $('panel-view').innerHTML = state.level === 'unit' ? renderUnit(ctx(), state.unit) : renderDistrict(ctx(), state.district);
+      if ((state.level === 'unit' || state.level === 'district') && !state.company && !openBuildingRecord()) $('panel-view').innerHTML = state.level === 'unit' ? renderUnit(ctx(), state.unit) : renderDistrict(ctx(), state.district);
     }
     return json;
   }).catch(e => { state.framesLoading.delete(code); partial('frames'); console.warn('Outlines unavailable', code, e); });
@@ -395,15 +497,19 @@ function initMap() {
   state.provinceLabels = installAreaLabels(map, $('map'), {className: 'province-label', hostId: 'province-labels', hostLabel: L('จังหวัดบนแผนที่', 'Provinces on the map'),
     verb: L('กดเพื่อเปิดจังหวัด', 'press to open the province'), reservedBottom: reserved, onSelect: id => openProvince(id), maxLabels: 30});
   state.unitLabels = installAreaLabels(map, $('map'), {className: 'neighborhood-label', hostId: 'unit-labels', hostLabel: L('ตำบลและแขวงบนแผนที่', 'Subdistricts on the map'),
-    verb: L('กดเพื่อเปิด', 'press to open'), reservedBottom: reserved, onSelect: id => openUnit(id), minZoom: 7.5, maxLabels: 30});
+    verb: L('กดเพื่อเปิด', 'press to open'), reservedBottom: reserved, onSelect: id => openUnit(id), minZoom: 7.5, maxZoom: 14.5, maxLabels: 30});
+  state.buildingLabels = installAreaLabels(map, $('map'), {className: 'neighborhood-label building-label', hostId: 'building-labels', hostLabel: L('อาคารบนแผนที่', 'Buildings on the map'),
+    verb: L('กดเพื่อเปิดอาคาร', 'press to open the building'), reservedBottom: reserved, onSelect: id => openBuilding(id), minZoom: 14.5, maxLabels: 14});
   map.on('style.load', () => {
-    installLayers(map, {provinces: state.provincesGeo});
+    installLayers(map, {provinces: state.provincesGeo, buildings: state.buildings?.geo || null});
+    state.selBuilding = null; state.hoverBuilding = null;
     state.loaded = true;
     state.shownFrame = ''; state.selUnit = null; state.hoverUnit = null; state.openProvince = null; state.hoverProvince = null;
     paintMap({fit: false});
   });
   map.on('load', () => { if (!state.lastFit) fitView(); window.dispatchEvent(new CustomEvent('citymeter:map-ready')); });
   map.on('moveend', keepThailandInView);
+  map.on('zoomend', () => { if ((state.level !== 'country' && map.getZoom() >= BUILDING_CLOSE) !== state.columnsClose) applyColumns(); });
   map.on('click', onMapClick);
   map.on('mousemove', onMapMove);
   map.on('mouseout', clearHover);
@@ -469,8 +575,15 @@ function hitProvince(point) {
   const f = state.map.queryRenderedFeatures(point, {layers: provinceLayers().filter(l => state.map.getLayer(l))})[0];
   return f ? String(f.id) : null;
 }
+function hitBuilding(point) {
+  const layers = [LAYERS.buildings, LAYERS.buildingPins].filter(l => state.map.getLayer(l));
+  const f = layers.length ? state.map.queryRenderedFeatures(point, {layers})[0] : null;
+  return f ? state.buildings?.byId.get(String(f.properties.id)) || null : null;
+}
 function onMapClick(e) {
   if (!state.loaded) return;
+  const b = hitBuilding(e.point);
+  if (b) { openBuilding(b.id); return; }
   const unit = hitUnit(e.point);
   if (unit != null && state.index.units.p[unit] === state.province) { openUnit(unit); return; }
   const code = hitProvince(e.point);
@@ -479,6 +592,18 @@ function onMapClick(e) {
 function onMapMove(e) {
   if (!state.loaded) return;
   const ix = state.index, m = measure();
+  const hb = hitBuilding(e.point);
+  if (hb) {
+    const tip = $('map-tip');
+    flag(state.map, SOURCES.units, 'hover', null, state.hoverUnit); state.hoverUnit = null;
+    state.map.getCanvas().style.cursor = 'pointer';
+    tip.innerHTML = `<strong${EN && !hb.nameEn ? ' lang="th" translate="no"' : ''}>${esc(buildingName(hb))}</strong><span>${esc(L(`สถานประกอบการที่จด VAT ${num(hb.est)} แห่ง`, `${num(hb.est)} VAT establishments`))}</span>`;
+    tip.hidden = false;
+    const w = $('map').clientWidth;
+    tip.style.left = `${Math.min(e.point.x + 14, w - tip.offsetWidth - 8)}px`;
+    tip.style.top = `${Math.max(e.point.y - tip.offsetHeight - 10, 52)}px`;
+    return;
+  }
   const unit = hitUnit(e.point);
   const code = unit == null ? hitProvince(e.point) : null;
   flag(state.map, SOURCES.units, 'hover', unit, state.hoverUnit);
@@ -532,6 +657,9 @@ function onAction(e) {
     case 'open-unit': openUnit(id); break;
     case 'open-company': openCompany(id); break;
     case 'close-company': openCountry(); break;
+    case 'open-building': openBuilding(id); break;
+    case 'close-building': closeBuilding(); break;
+    case 'crumb-site': { const x = openBuildingRecord(); if (x) frameBuilding(x); break; }
     case 'open-table': openTable(); break;
     case 'open-help': openHelp(b.dataset.section); break;
     case 'crumb-country': openCountry(); break;

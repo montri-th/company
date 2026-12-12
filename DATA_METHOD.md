@@ -54,3 +54,29 @@ with the most branches in an area) are computed from the same shards.
 CityMETER production base info (codes, Thai and English names) and outlines (`grocery/info/geom/{uuid}/SUBDISTRICT`),
 read 12 Dec 2026, simplified with mapshaper (`interval=20` m in Bangkok, 70 m elsewhere, `keep-shapes`). The province
 outlines are the family's file. Outlines are for navigation and reading, not legal boundaries.
+
+## 8. Buildings (0.2.0)
+
+Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ อาคารสำนักงาน, venue, shopping center, hospital หรือ อื่นๆด้วย”.
+
+- **Links** (Observed fact within its rule): the sheet's tab 37_BUILDING_LINKS (company-r1) joins 7,679 VAT establishments
+  to 195 venues of two CityMETER datasets — research.TH.shopping (`SC-`/`VN-` ids, 165) and research.TH.office (`OFF-`,
+  30) — when the registered VAT address carries the venue's building name and house number, or a compatible address on
+  the same road, in the same subdistrict; confidence high. Joined by venue id only, never by a name.
+- **Points and names** come from the venues' own demos at pinned commits (`meta.venueSources`): montri-th/shoppingcenter
+  `data/venues.json`, montri-th/office `data/offices.json`. Five venues (6 rows) are not drawn: two ids are not in the
+  Shopping Center file and three have no point (`meta.links.unresolved`).
+- **Shapes** (`scripts/build/footprints.py`, `scripts/build/buildings.py`): CityMETER Building V4 read from the production
+  API (`building/detailMvt`, version V4, 13 Dec 2026) round each point. Office: the piece the point falls in when its
+  estimated floors reach 60 % of the Office dataset's floors, else the tallest piece within 40 m that does. Shopping: the
+  piece the point falls in when it covers at least 1,000 m², else the largest piece within 25 m when it covers at least
+  5,000 m². Otherwise the building is a pin at its point — never a neighbour's shape by guess (158 shapes, 31 pins).
+  Venues whose shape is the same piece are one building (CentralWorld and its office tower). Height: the piece's
+  `height_m`, else estimated floors × 3.5 m, at least 6 m.
+- **Counts**: a building's figure is the establishments registered for VAT at its address — at least these, not every
+  company in the building, never staff, rent or sales. Colour: the LDS `count` family on 41 samples by the buildings'
+  establishments, opacity 1; the area columns of 3D step aside from zoom 13.5 so they never bury a building.
+- **Next** (company-r2, written by ChatGPT 13 Dec 2026): tab 40_BUILDING_LINKS_R2 adds 4,157 links to 170 venues of more
+  datasets (office, shopping, hospital, hotel, industrial estate, factory, university, school, government) and tab
+  39_SUBDISTRICT_RESOLUTION places 153 of the 4,546 district-only rows in their khwaeng; neither is in 0.2.0.
+
