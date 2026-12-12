@@ -1129,3 +1129,7 @@ button.bar-row:focus-visible { outline: 3px solid var(--interaction-focus-ring);
 .co-tenants .link-button { text-align: left; white-space: normal; }
 .co-more > summary { cursor: pointer; margin: 8px 0; min-height: 44px; display: flex; align-items: center; }
 .co-building-key { margin-top: 6px; }
+/* 0.4.0 · the open place's colour in the legend (LDS map.activeLayer, as the family's Office and Hospital) */
+.co-open-key { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; }
+.co-open-swatch { width: 12px; height: 12px; background: var(--map-active-layer); border: 1px solid var(--map-selected-stroke); transform: skewY(-12deg); flex: none; }
+

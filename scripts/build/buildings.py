@@ -14,23 +14,18 @@ Owner 2026-12-12 23:11, VERBATIM: "ทำเลย ช่วย map กับ �
   --probe     scripts/build/footprints.py: the CityMETER Building V4 pieces within 40 m of each venue point (production
               API building/detailMvt, version V4)
 
-Footprint rule (one CityMETER Building V4 piece per venue, never a neighbour's by guess):
-  office      the piece the point falls in, when its estimated floors reach 60 % of the Office dataset's floors;
-              otherwise the tallest piece within 40 m when it reaches that bar; otherwise no footprint (a pin)
-  shopping    the piece the point falls in, when it covers at least 1,000 m²; otherwise the largest piece within 25 m
-              when it covers at least 5,000 m²; otherwise no footprint (a pin)
-  hospital    the piece the point falls in, when it covers at least 1,000 m²; otherwise a pin
-  hotel, government
-              the piece the point falls in, when it covers at least 300 m²; otherwise a pin
-  sites       an industrial estate, a factory, a campus or a school is a site, not one building: always a pin
-  Venues whose footprint is the same piece are one building on the map (CentralWorld and its office tower).
-  Height: the piece's height_m (CityMETER), else estimated floors × 3.5 m, at least 6 m.
+Shapes (0.4.0, owner 2026-12-13 00:47: draw buildings as Office and Hospital do): the page draws no shape of its own.
+The family's massing (js/massing.js) draws the city's buildings round the open place, OpenStreetMap or CityMETER
+Building V4 per CityMETER unit, and the open place is the building its point falls in — every piece of it — or, when its
+own demo has a research site, every building at the site's points (`pts`), or the buildings inside the outline of an
+industrial estate or a campus (`area`); without one, the building nearest its point within 300 m, as in its demo.
+This file keeps the points: the venue point, the site points and the outline. The probe (scripts/build/footprints.py)
+only groups venues whose points fall in the same CityMETER piece into one place (CentralWorld and its office tower).
 """
 import argparse, collections, hashlib, json
 from pathlib import Path
 
 import openpyxl
-from shapely import wkt as WKT
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--links', required=True); ap.add_argument('--links2', required=True)
@@ -59,25 +54,9 @@ V = json.load(open(a.venues))
 vinfo = {(v['ds'], v['id']): v for v in V['venues']}
 probe = {r['id']: r for r in json.load(open(a.probe))}
 
-BAR = {'hospital': 1000, 'hotel': 300, 'government': 300}
-def pick(v, cands):
-    if v['site']: return None, 'site'
+def point_in_piece(cands):
     inside = sorted((c for c in cands if c['d'] == 0), key=lambda c: c['area'])
-    ins = inside[0] if inside else None
-    if v['kind'] == 'office':
-        bar = 0.6 * v['floors'] if v['floors'] else None
-        if ins and (bar is None and ins['area'] >= 500 or bar is not None and (ins['fl'] or 0) >= bar): return ins, 'point-in'
-        if bar is not None:
-            tall = [c for c in cands if (c['fl'] or 0) >= bar]
-            if tall: return max(tall, key=lambda c: c['fl']), 'tallest-within-40m'
-        return None, 'none'
-    if v['kind'] == 'shopping':
-        if ins and ins['area'] >= 1000: return ins, 'point-in'
-        big = [c for c in cands if c['d'] <= 25 and c['area'] >= 5000]
-        if big: return max(big, key=lambda c: c['area']), 'largest-within-25m'
-        return None, 'none'
-    if ins and ins['area'] >= BAR.get(v['kind'], 10 ** 9): return ins, 'point-in'
-    return None, 'none'
+    return inside[0] if inside else None
 
 by_venue = collections.defaultdict(list)
 for l in links: by_venue[(l['venue_dataset_id'], l['venue_id'])].append(l)
@@ -87,9 +66,9 @@ for (ds, vid), ls in sorted(by_venue.items(), key=lambda kv: kv[0][1]):
     v = vinfo.get((ds, vid))
     if not v: continue  # listed in V['unresolved'] with the reason
     pr = probe.get(vid, {})
-    piece, basis = pick(v, pr.get('cands', []))
+    piece = None if v.get('area') else point_in_piece(pr.get('cands', []))
     est = sorted({key(l) for l in ls})
-    venues.append({**v, 'pointSub': pr.get('pointSub'), 'piece': piece, 'basis': basis, 'est': est})
+    venues.append({**v, 'pointSub': pr.get('pointSub'), 'piece': piece, 'est': est})
 
 # one building per footprint piece (or per venue when it has none)
 groups = collections.OrderedDict()
@@ -105,28 +84,35 @@ def nid(n):
 def ring(poly):
     return [[round(x, 6), round(y, 6)] for x, y in poly.exterior.coords]
 
+def merged_site(vs):
+    pts, seen, n, sources, on = [], set(), 0, [], []
+    for v in vs:
+        st = v.get('siteInfo')
+        if not st: continue
+        n += st['n']; sources.append(st['source']); on.append(st['on'])
+        for q in st['pts']:
+            if tuple(q) not in seen: seen.add(tuple(q)); pts.append(q)
+    return {'pts': pts, 'n': len(pts), 'source': ' · '.join(sorted({x for x in sources if x})), 'on': max(on) if on else ''} if pts else None
+
 buildings = []
 for _, vs in groups.items():
     vs.sort(key=lambda v: -len(v['est']))
     lead = vs[0]
     est = sorted({e for v in vs for e in v['est']})
-    piece = lead['piece']
-    fp = None; h = None
-    if piece:
-        g = WKT.loads(piece['wkt'])
-        polys = [g] if g.geom_type == 'Polygon' else list(g.geoms)
-        fp = [ring(p) for p in polys]
-        h = piece['h'] if piece['h'] and piece['h'] >= 3 else (piece['fl'] or 0) * 3.5
-        h = round(max(6.0, h), 1)
-    buildings.append({
+    rec = {
         'id': lead['id'],
         'venues': [{'id': v['id'], 'ds': v['ds'], 'kind': v['kind'], 'name': v['name'], 'nameEn': v['nameEn'], 'n': len(v['est']),
                     'demo': v['demo'], 'item': v['item'], 'key': v['key']} for v in vs],
-        'name': lead['name'], 'nameEn': lead['nameEn'], 'kind': lead['kind'], 'site': lead['site'], 'lat': round(lead['lat'], 6), 'lon': round(lead['lon'], 6),
-        's': lead['pointSub'] or lead['sub'], 'fp': fp, 'h': h, 'basis': lead['basis'],
+        'name': lead['name'], 'nameEn': lead['nameEn'], 'kind': lead['kind'], 'lat': round(lead['lat'], 6), 'lon': round(lead['lon'], 6),
+        's': lead['pointSub'] or lead['sub'],
         'est': len(est), 'hq': sum(1 for t, b in est if b == '00000'), 'br': sum(1 for t, b in est if b != '00000'), 'ent': len({t for t, b in est}),
         'links': [[t, b, nid(names.get((t, b), ''))] for t, b in sorted(est, key=lambda e: (e[1] != '00000', names.get(e, ''), e[0], e[1]))],
-    })
+    }
+    site = merged_site(vs)
+    if site: rec['site'] = site
+    if lead.get('area'): rec['area'] = lead['area']
+    if len(vs) > 1: rec['points'] = [[round(v['lon'], 6), round(v['lat'], 6)] for v in vs]
+    buildings.append(rec)
 buildings.sort(key=lambda b: -b['est'])
 
 meta = {
@@ -136,14 +122,14 @@ meta = {
               'rule': 'registered VAT address ↔ the venue’s building name and house number, or a compatible address on the same road, in the same subdistrict; confidence high',
               'unresolved': V['unresolved']},
     'venueSources': V['sources'],
-    'footprints': {'source': 'CityMETER Building V4', 'api': 'https://landometer.com/api/v2/citymeter-v3/building/detailMvt/ (version V4)', 'readOn': a.probe_date,
-                   'rule': 'office: the piece the point falls in when its estimated floors reach 60 % of the Office floors, else the tallest piece within 40 m that does; shopping: the piece the point falls in when ≥ 1,000 m², else the largest piece within 25 m when ≥ 5,000 m²; hospital: the piece the point falls in when ≥ 1,000 m²; hotel and government office: when ≥ 300 m²; an industrial estate, factory, campus or school is a site, always a pin; otherwise a pin',
-                   'drawn': sum(1 for b in buildings if b['fp']), 'pins': sum(1 for b in buildings if not b['fp']),
-                   'byBasis': dict(collections.Counter(v['basis'] for v in venues)),
-                   'byKind': {k: {'venues': n, 'drawn': sum(1 for v in venues if v['kind'] == k and v['piece'])} for k, n in collections.Counter(v['kind'] for v in venues).items()}},
+    'shapes': {'drawn': 'at display time by the family massing (js/massing.js): OpenStreetMap or CityMETER Building V4 per CityMETER unit (data/building-units)',
+               'rule': 'the building the venue point falls in, every piece of it; the buildings at the points of its research site (site.pts); the buildings inside the outline of an industrial estate or a campus (area); else the building nearest the point within 300 m',
+               'groupedBy': 'venues whose points fall in the same CityMETER Building V4 piece (probe read ' + a.probe_date + ') are one place',
+               'withSite': sum(1 for b in buildings if b.get('site')), 'withArea': sum(1 for b in buildings if b.get('area')),
+               'byKind': dict(collections.Counter(b['kind'] for b in buildings))},
 }
 out = {'meta': meta, 'names': name_list, 'buildings': buildings}
 Path(a.out).write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 print(json.dumps({k: v for k, v in meta['links'].items() if k != 'unresolved'} | {'unresolved': len(V['unresolved'])}, ensure_ascii=False))
-print(json.dumps(meta['footprints'], ensure_ascii=False))
+print(json.dumps(meta['shapes'], ensure_ascii=False))
 print('buildings', len(buildings), 'bytes', Path(a.out).stat().st_size, 'sha256', hashlib.sha256(Path(a.out).read_bytes()).hexdigest())

@@ -15,10 +15,15 @@ import {decodeIndex, decodeCompanies, search, unitValue, valueOf} from './model.
 import {MEASURES, DEFAULT_MEASURE, measureOf, nameOf, unitWord, L, isEnglish} from './measures.js';
 import {renderCountry, renderProvince, renderDistrict, renderUnit, renderCompany, renderBuilding, buildingName, tableRows, renderTable, esc, num, provinceName, districtName, unitName} from './panel.js';
 import {rampFor, rampLegendHTML} from './scales.js';
-import {installLayers, setUnitOutlines, paintStates, flag, installAreaLabels, setColumns, setBuildings, SOURCES, LAYERS, BUILDING_CLOSE} from './maplayers.js';
-import {CM_ATTRIBUTION} from './shell/building-units.js';
+import {installLayers, setUnitOutlines, paintStates, flag, installAreaLabels, setColumns, setBuildings, quietPins, cssVar, SOURCES, LAYERS, BUILDING_CLOSE, FILL_MAX_ZOOM} from './maplayers.js';
+import {installMassing, outerRings} from './massing.js';
+import {joinBuildings, buildingsAtPoints, nearestBuilding, interiorOf} from './shell/building-join.js';
+import {createBuildingUnitStore, cmTileUrl, CM_ATTRIBUTION} from './shell/building-units.js';
+import {installVenueXray} from './shell/venue-xray.js';
+import {fitBuilding, fitPitched, twoPointBearing, BUILDING_MAX_ZOOM} from './shell/camera.js';
+import {pointInRing} from './shell/geometry.js';
 import {loadMapLibrary} from './shell/vendors.js';
-import {buildMapStyle} from './shell/map-style.js';
+import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, VENUE_XRAY_BEFORE} from './shell/map-style.js';
 import {guardRetainedTiles, guardElevationFreeze, mapBudget, budgetPixelRatio, watchContext} from './shell/maplibre-guard.js';
 import {buildBreadcrumb, renderBreadcrumb} from './shell/breadcrumb.js';
 import {createCodec, createNavigator} from './shell/url.js';
@@ -41,6 +46,9 @@ const state = {
   provinceLabels: null, unitLabels: null, hoverProvince: null, hoverUnit: null, selUnit: null, openProvince: null,
   tableOpen: false, page: 0, lastFit: '', legend: null, fills: {p: new Map(), u: new Map()},
   buildings: null, buildingsLoading: null, buildingId: '', buildingLabels: null, hoverBuilding: null, selBuilding: null, columnsClose: false,
+  // 0.4.0 · the open place in 3D, drawn the family's way (Office, Hospital): massing, CityMETER units, join, x-ray, camera
+  tileTemplate: '', massing: null, xray: null, buildingUnits: null, join: null, scene: null, sceneSig: '', framed: '', userCamera: false,
+  placeReach: null, massingFor: '', massingRead: '', framedFor: '', refits: 0, framedBox: null, legendClose: false,
 };
 
 /* ---------- address ---------- */
@@ -62,7 +70,7 @@ function ownParams() {
   if (state.companyId) p.set('company', state.companyId);
   if (state.buildingId) p.set('building', state.buildingId);
   if (state.measure !== DEFAULT_MEASURE) p.set('metric', state.measure);
-  if (state.view3d) p.set('view3d', '1');
+  if (state.view3d) p.set('view3d', '1'); else if (state.buildingId) p.set('view3d', '0');
   if (state.tableOpen) p.set('view', 'table');
   return p;
 }
@@ -80,7 +88,8 @@ function restore(own) {
   state.level = unit >= 0 ? 'unit' : d ? 'district' : province ? 'province' : 'country';
   const m = own.get('metric');
   state.measure = MEASURES.some(x => x.key === m) ? m : DEFAULT_MEASURE;
-  state.view3d = own.get('view3d') === '1';
+  // A place opens in 3D unless the address asks for 2D (0.4.0: as the family's Office and Hospital); the areas keep 2D by default.
+  state.view3d = own.get('view3d') === '1' || (Boolean(own.get('building')) && own.get('view3d') !== '0');
   state.tableOpen = own.get('view') === 'table';
   const co = own.get('company');
   state.companyId = /^\d{13}$/.test(co || '') && state.level === 'country' ? co : '';
@@ -94,6 +103,7 @@ function restore(own) {
     const x = b?.byId.get(state.buildingId);
     state.buildingId = x ? x.id : '';
     if (x && x.u >= 0 && state.level === 'country' && !state.company) { state.level = 'unit'; state.province = x.p; state.district = x.d; state.unit = x.u; }
+    state.framed = ''; state.userCamera = false; state.placeReach = null;
     update();
     if (x) frameBuilding(x);
   });
@@ -104,7 +114,7 @@ function restore(own) {
 const measure = () => measureOf(state.measure);
 const ctx = () => ({index: state.index, measure: measure(), level: state.level, province: state.province, district: state.district, unit: state.unit,
   company: state.company, series: state.series, frame: state.frames.get(state.province) || null, frameReady: state.frames.has(state.province),
-  buildings: state.buildings, companiesById: state.companies?.byId || null});
+  buildings: state.buildings, companiesById: state.companies?.byId || null, scene: state.scene});
 const openBuildingRecord = () => (state.buildingId && state.buildings ? state.buildings.byId.get(state.buildingId) || null : null);
 
 /* ---------- theme ---------- */
@@ -180,6 +190,7 @@ function update({fit = false, fromHistory = false} = {}) {
   if (state.level !== 'country') ensureFrame(state.province);
   if ((state.level !== 'country' || state.company) && !state.buildings) loadBuildings();
   paintMap({fit});
+  refreshScene();
 }
 function renderCrumbs() {
   const ix = state.index;
@@ -265,11 +276,22 @@ function computeFills() {
 }
 function renderLegend() {
   const {model, title} = state.legend || {};
-  $('legend-title').textContent = model ? `${title} (${model.unit})` : title || '';
-  $('legend-body').innerHTML = model?.levels?.length ? rampLegendHTML(model) : `<span class="hint">${esc(L('ไม่มีค่าที่นับได้', 'Nothing counted'))}</span>`;
   // 0.2.0: where the open province has matched buildings, their own 41-sample key (a different count, a different ramp).
   const bm = state.buildings?.model, here = state.level !== 'country' && state.buildings?.byProvince.get(state.province)?.length;
-  if (bm?.levels?.length && here) $('legend-body').insertAdjacentHTML('beforeend', `<div class="legend-block co-building-key"><span class="legend-title">${esc(L('อาคารและสถานที่ · สถานประกอบการที่จด VAT (แห่ง)', 'Buildings and places · VAT establishments'))}</span>${rampLegendHTML(bm)}</div>`);
+  const placeTitle = L('อาคารและสถานที่ · สถานประกอบการที่จด VAT (แห่ง)', 'Buildings and places · VAT establishments');
+  const openKey = openBuildingRecord() ? `<span class="co-open-key"><span class="co-open-swatch" aria-hidden="true"></span>${esc(state.scene?.how === 'near' ? L('อาคารใกล้หมุด', 'Building nearest the pin') : L('อาคารที่เปิด', 'The open building'))}</span>` : '';
+  // 0.4.0: from FILL_MAX_ZOOM the areas' colour is no longer drawn (the buildings are), so the legend keys only what is on the map.
+  state.legendClose = Boolean(state.map && state.loaded && state.map.getZoom() >= FILL_MAX_ZOOM);
+  if (state.legendClose && bm?.levels?.length && here) {
+    $('legend-title').textContent = placeTitle;
+    $('legend-body').innerHTML = `<div class="legend-block co-building-key">${rampLegendHTML(bm)}${openKey}</div>`;
+    refitOnNewBox();
+    return;
+  }
+  $('legend-title').textContent = model ? `${title} (${model.unit})` : title || '';
+  $('legend-body').innerHTML = model?.levels?.length ? rampLegendHTML(model) : `<span class="hint">${esc(L('ไม่มีค่าที่นับได้', 'Nothing counted'))}</span>`;
+  if (bm?.levels?.length && here) $('legend-body').insertAdjacentHTML('beforeend', `<div class="legend-block co-building-key"><span class="legend-title">${esc(placeTitle)}</span>${rampLegendHTML(bm)}${openKey}</div>`);
+  refitOnNewBox();
 }
 
 /* ---------- map ---------- */
@@ -290,7 +312,8 @@ function paintMap({fit = false} = {}) {
   if (frame) paintStates(map, SOURCES.units, frame.features.map(f => f.id), state.fills.u);
   applyColumns();
   const bid = openBuildingRecord()?.id || null;
-  for (const src of [SOURCES.buildings, SOURCES.buildingPins]) flag(map, src, 'selected', bid, state.selBuilding);
+  for (const src of [SOURCES.buildingAreas, SOURCES.buildingPins]) flag(map, src, 'selected', bid, state.selBuilding);
+  if (paintMap.quiet !== bid) { paintMap.quiet = bid; quietPins(map, bid); }
   state.selBuilding = bid;
   flag(map, SOURCES.provinces, 'open', state.level !== 'country' ? state.province : null, state.openProvince);
   state.openProvince = state.level !== 'country' ? state.province : null;
@@ -338,8 +361,9 @@ function renderLabels() {
   if (!state.provinceLabels || !state.unitLabels) return;
   const ix = state.index, m = measure();
   if (state.buildingLabels) {
-    const list = state.level === 'country' || !state.buildings ? [] : state.buildings.byProvince.get(state.province) || [];
     const sel = openBuildingRecord()?.id;
+    // Focus + quiet: with a place open only its own chip stays; the others are grey dots (js/maplayers.js#quietPins).
+    const list = state.level === 'country' || !state.buildings ? [] : sel ? [openBuildingRecord()] : state.buildings.byProvince.get(state.province) || [];
     state.buildingLabels.update(list.map(b => ({id: b.id, name: buildingName(b), lang: EN && !b.nameEn ? 'th' : '', value: num(b.est),
       title: `${buildingName(b)} · ${num(b.est)} ${L('สถานประกอบการที่จด VAT', 'VAT establishments')}`, center: [b.lon, b.lat], state: 'measured', swatch: b.fill,
       selected: b.id === sel, rank: b.id === sel ? Infinity : b.est})).sort((a, c) => c.rank - a.rank));
@@ -416,11 +440,10 @@ function decodeBuildings(json) {
   const model = rampFor(list.map(b => b.est), {scaleId: 'count', unit: L('แห่ง', 'establishments'), format: v => num(v)});
   const byValue = new Map(model.levels.map(l => [l.value, l]));
   for (const b of list) b.fill = byValue.get(b.est)?.fill || model.levels[model.levels.length - 1]?.fill;
-  const footprints = {type: 'FeatureCollection', features: list.filter(b => b.fp).map(b => ({type: 'Feature', properties: {id: b.id, fill: b.fill, h: b.h},
-    geometry: b.fp.length === 1 ? {type: 'Polygon', coordinates: [b.fp[0]]} : {type: 'MultiPolygon', coordinates: b.fp.map(r => [r])}}))};
-  const pins = {type: 'FeatureCollection', features: list.filter(b => !b.fp).map(b => ({type: 'Feature', properties: {id: b.id, fill: b.fill}, geometry: {type: 'Point', coordinates: [b.lon, b.lat]}}))};
+  const pins = {type: 'FeatureCollection', features: list.map(b => ({type: 'Feature', properties: {id: b.id, fill: b.fill}, geometry: {type: 'Point', coordinates: [b.lon, b.lat]}}))};
+  const areas = {type: 'FeatureCollection', features: list.filter(b => b.area?.ring?.length >= 4).map(b => ({type: 'Feature', properties: {id: b.id}, geometry: {type: 'Polygon', coordinates: [b.area.ring]}}))};
   return {meta: json.meta, names: json.names, list, byId, byProvince: group(b => b.p), byDistrict: group(b => b.d), byUnit: group(b => b.u), byCompany, model,
-    geo: {footprints, pins, credit: CM_ATTRIBUTION}};
+    geo: {pins, areas}};
 }
 function loadBuildings() {
   if (state.buildings) return Promise.resolve(state.buildings);
@@ -429,6 +452,7 @@ function loadBuildings() {
     state.buildings = decodeBuildings(json);
     keepDataNames(state.buildings.list.filter(b => !b.nameEn).map(b => b.name));
     if (state.map && state.loaded) setBuildings(state.map, state.buildings.geo);
+    applyScene.joinKey = '';
     update();
     return state.buildings;
   }).catch(e => { state.buildingsLoading = null; partial('data/buildings.json'); console.warn(e); return null; });
@@ -441,17 +465,23 @@ async function openBuilding(id) {
   state.company = null; state.companyId = '';
   if (b.u >= 0) { state.level = 'unit'; state.province = b.p; state.district = b.d; state.unit = b.u; }
   state.buildingId = b.id; state.page = 0;
+  state.framed = ''; state.userCamera = false; state.placeReach = null;
+  // A place opens in 3D, the family's way (Office, Hospital): the city's buildings and the place's own in its colour.
+  if (!state.view3d) setView3d(true, {fit: false});
   update();
   openMobilePanel();
   $('panel-view').scrollTop = 0;
   frameBuilding(b);
 }
+/** Until the place's building is drawn: its point, at building zoom (frameScene takes over once it is known). */
 function frameBuilding(b) {
   if (!state.map) return;
   state.lastFit = `building:${b.id}`;
-  state.map.easeTo({center: [b.lon, b.lat], zoom: b.fp ? 16.3 : 16, pitch: 55, bearing: -14, padding: cameraPadding(), duration: reduced() ? 0 : 900});
+  const t = state.scene;
+  if (t?.refs?.length && frameScene(b, t)) return;
+  state.map.easeTo({center: [b.lon, b.lat], zoom: b.area ? 15 : 17, pitch: state.view3d ? 60 : 0, bearing: state.view3d ? -28 : 0, padding: cameraPadding(), duration: reduced() ? 0 : 900});
 }
-function closeBuilding() { state.buildingId = ''; update(); }
+function closeBuilding() { state.buildingId = ''; state.scene = null; state.framed = ''; state.framedFor = ''; update(); }
 /** Area columns in 3D give way to the buildings from BUILDING_CLOSE (a 4 km column would bury a 200 m tower). */
 function applyColumns() {
   if (!state.map) return;
@@ -473,6 +503,197 @@ async function ensureFrame(code) {
   }).catch(e => { state.framesLoading.delete(code); partial('frames'); console.warn('Outlines unavailable', code, e); });
   state.framesLoading.set(code, task);
   return task;
+}
+
+/* ---------- the open place in 3D (0.4.0): the family's massing, as Office and Hospital draw a venue ----------
+ * Owner 2026-12-13 00:47, VERBATIM: “การแสดงอาคาร 3 มิติในแผนที่ควรดูตัวอย่างของ [Office · OFF-ECE3D3534D72] หรือ
+ * [Hospital · CMH-13756] พวก venue บางแห่งบางประเภทที่ผูกหลายอาคารเป็น campus หรือ site ก็ให้แสดงตามนั้นด้วย”.
+ * js/massing.js (Hospital's, as Hotel and Factory carry it) draws the city's buildings: the basemap's OpenStreetMap
+ * buildings quiet everywhere from zoom 13, and round the open place a focus tier with rounded corners — CityMETER
+ * Building V4 inside a CityMETER unit (data/building-units, js/shell/building-units.js). The open place is drawn in the
+ * data colour (LDS map.activeLayer): the buildings at the points of its research site (its own demo's site), the
+ * buildings inside the outline of an industrial estate or a campus, else the building its point falls in (every piece
+ * of it), else the building nearest its point (js/shell/building-join.js). The x-ray keeps it visible behind taller
+ * buildings and the camera looks at it from a two-point view (js/shell/camera.js), as the family does. */
+const PLACE_REACH_M = 300, PLACE_REACH_FAR_M = 800, MAX_REFITS = 3;
+const metresAt = lat => ({kx: 111320 * Math.cos((lat * Math.PI) / 180), ky: 110574});
+function squareAround(lon, lat, m) {
+  const {kx, ky} = metresAt(lat), dx = m / kx, dy = m / ky;
+  return [[lon - dx, lat - dy], [lon + dx, lat - dy], [lon + dx, lat + dy], [lon - dx, lat + dy], [lon - dx, lat - dy]];
+}
+/** Half-size (m) of the square round a place that holds its point, its site's points and its outline, with a margin. */
+function placeReach(b) {
+  const {kx, ky} = metresAt(b.lat);
+  const pts = [...(b.site?.pts || []), ...(b.area?.ring || []), ...(b.points || [])];
+  const far = pts.length ? Math.max(...pts.map(([lon, lat]) => Math.max(Math.abs(lon - b.lon) * kx, Math.abs(lat - b.lat) * ky))) : 0;
+  const reach = state.placeReach?.id === b.id ? state.placeReach.m : PLACE_REACH_M;
+  return Math.max(reach, far ? far + 80 : 0);
+}
+function installScene(map) {
+  state.massing?.dispose?.(); state.xray?.dispose?.();
+  const palette = basemapPalette(theme());
+  state.massing = installMassing(map, {
+    beforeId: MASSING_BEFORE,
+    colors: {quiet: palette.massingQuiet, focus: palette.massingFocus, ground: palette.ground, venue: cssVar('--map-active-layer') || undefined},
+    tileUrl: t => (state.tileTemplate ? state.tileTemplate.replace('{z}', t.z).replace('{x}', t.x).replace('{y}', t.y) : ''),
+    cmTileUrl, cmAttribution: CM_ATTRIBUTION,
+    budget: state.budget.level === 'full' ? null : state.budget,
+    onResult: () => { state.massingRead = state.massingFor; applyScene(); },
+  });
+  try { state.xray = installVenueXray(map, {beforeId: map.getLayer(VENUE_XRAY_BEFORE) ? VENUE_XRAY_BEFORE : undefined, colors: xrayColors()}); }
+  catch (e) { state.xray = null; console.warn('X-ray', e); }
+  state.join = null; applyScene.joinKey = ''; syncXray.key = ''; state.framed = '';
+}
+const xrayColors = () => ({fill: cssVar('--map-active-layer', '#347DA8'), stroke: cssVar('--map-selected-stroke', '#176B82')});
+/** Ask the massing for the city round the open place (or none), once the province's CityMETER units are known. */
+function refreshScene() {
+  if (!state.loaded || !state.massing || !state.map) return;
+  const b = openBuildingRecord();
+  const regions = b ? [squareAround(b.lon, b.lat, placeReach(b))] : [];
+  const codes = b?.p ? [b.p] : [];
+  if (state.buildingUnits && codes.length) {
+    state.buildingUnits.ensureMany(codes);
+    if (!codes.every(c => state.buildingUnits.settled(c))) return; // its onLoad calls back
+  }
+  const zones = state.buildingUnits?.zonesFor(regions) || [];
+  const center = state.map.getCenter();
+  state.massingFor = b ? `${b.id}:${placeReach(b)}` : '';
+  state.massing.update({regions, hosts: [], anchors: b ? [[b.lon, b.lat]] : [center.toArray()], zones, enabled: true,
+    // As Office: the city tier only in 3D; in plan view the place's own neighbourhood (focus tier) still draws.
+    city: state.view3d, zoom: state.map.getZoom(), latitude: b ? b.lat : center.lat})?.catch(e => console.warn('Massing', e));
+  applyScene();
+}
+/** The places' points as join rows (`<place id>#<n>`), inside the drawn pieces' box. */
+function placeRows(pieces) {
+  if (!pieces.length || !state.buildings) return [];
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const p of pieces) { const [a, b, c, d] = p.bbox; if (a < w) w = a; if (b < s) s = b; if (c > e) e = c; if (d > n) n = d; }
+  const rows = [];
+  for (const x of state.buildings.list) {
+    (x.points || [[x.lon, x.lat]]).forEach(([lon, lat], i) => { if (lon >= w && lon <= e && lat >= s && lat <= n) rows.push({id: `${x.id}#${i}`, longitude: lon, latitude: lat}); });
+  }
+  return rows;
+}
+/** What the map draws as the open place: {key, refs, how: site|area|point|near|none|loading, n?}. */
+function targetOf(b) {
+  const pieces = state.massing?.buildings() || [], j = state.join;
+  if (!j || !pieces.length) return {key: null, refs: [], how: 'loading'};
+  const whole = keys => pieces.filter(p => keys.has(j.keyOfPiece.get(p.id))).map(p => p.id);
+  if (b.area?.ring?.length >= 4) {
+    const keys = new Set(pieces.filter(p => pointInRing(interiorOf(p.outer), b.area.ring)).map(p => j.keyOfPiece.get(p.id)));
+    return {key: `area:${b.id}`, refs: whole(keys), how: 'area', n: keys.size};
+  }
+  if (b.site?.pts?.length) {
+    const site = buildingsAtPoints(pieces, b.site.pts, j.keyOfPiece);
+    if (site.refs.length) return {key: `site:${b.id}`, refs: site.refs, how: 'site', n: site.keys.length};
+  }
+  const pts = b.points || [[b.lon, b.lat]];
+  for (let i = 0; i < pts.length; i++) {
+    const key = j.byRow.get(`${b.id}#${i}`);
+    if (key) return {key, refs: j.buildings.get(key)?.refs || [], how: 'point', n: 1};
+  }
+  const near = nearestBuilding(pieces, [b.lon, b.lat], {keyOfPiece: j.keyOfPiece, maxM: placeReach(b)});
+  if (near?.key) return {key: near.key, refs: j.buildings.get(near.key)?.refs || whole(new Set([near.key])), how: 'near', n: 1, distanceM: near.distanceM};
+  return {key: null, refs: [], how: state.massingRead === state.massingFor ? 'none' : 'loading'};
+}
+/** Join, highlight, x-ray, scene and camera of the open place; the panel follows what is drawn. */
+function applyScene() {
+  if (!state.loaded || !state.massing) return;
+  const pieces = state.massing.buildings();
+  const jk = `${state.massing.version}|${state.buildings ? state.buildings.list.length : 0}`;
+  if (jk !== applyScene.joinKey) { applyScene.joinKey = jk; state.join = pieces.length ? joinBuildings(pieces, placeRows(pieces), []) : null; }
+  const b = openBuildingRecord();
+  const t = b ? targetOf(b) : null;
+  state.scene = t;
+  state.massing.setHighlight(t?.refs || []);
+  const features = t?.refs?.length ? state.massing.featuresOf(t.refs) : [];
+  const eye = state.view3d && features.length > 0;
+  state.massing.setScene(eye ? 'eye' : 'default', eye ? features.flatMap(f => outerRings(f).map(ring => ({ring, height: Number(f.properties.height) || 3}))) : []);
+  syncXray(features);
+  if (b && t.how === 'none' && state.placeReach?.id !== b.id) { state.placeReach = {id: b.id, m: PLACE_REACH_FAR_M}; refreshScene(); return; }
+  if (b && t.refs.length) frameScene(b, t);
+  const top = t?.refs?.length ? Math.max(0, ...pieces.filter(p => t.refs.includes(p.id)).map(p => Number(p.height) || 0)) : 0;
+  const cm = t?.refs?.length ? pieces.filter(p => t.refs.includes(p.id)).some(p => p.source === 'cm') : false;
+  if (t) Object.assign(t, {heightM: top, cm});
+  const sig = b ? `${b.id}|${t.how}|${t.n || 0}|${Math.round(top)}|${cm}` : '';
+  if (sig !== state.sceneSig) {
+    state.sceneSig = sig;
+    if (b) { const view = $('panel-view'), y = view.scrollTop; view.innerHTML = renderBuilding(ctx(), b); view.scrollTop = y; renderLegend(); }
+  }
+}
+function syncXray(features) {
+  const key = `${state.view3d}|${features.map(f => f.id).join(',')}|${state.massing?.version ?? 0}|${theme()}`;
+  if (key !== syncXray.key) {
+    syncXray.key = key;
+    state.xray?.update(state.view3d ? features.map(f => ({type: 'Feature', geometry: f.geometry,
+      properties: {display_height_m: Number(f.properties.height) || 3, display_base_m: Number(f.properties.base) || 0}})) : [], {colors: xrayColors()});
+  }
+  state.xray?.setEnabled(state.view3d);
+}
+/** The map's area not covered by the panel, the legend, the dock or the controls (CSS px inside the map). */
+function visibleBox() {
+  // Office js/app.js#visibleBox: below the toolbar, above the legend (or the phone's dock and open sheet), left of the
+  // map controls where they reach into the box.
+  const el = $('map'), r = el.getBoundingClientRect(), W = el.clientWidth, H = el.clientHeight;
+  const shown = x => x && !x.hidden && x.offsetHeight > 0 && getComputedStyle(x).display !== 'none';
+  const bar = document.querySelector('.map-toolbar');
+  let top = (bar ? bar.getBoundingClientRect().bottom - r.top : 0) + 10;
+  let bottom = H - 10;
+  for (const x of [mobilePortrait() ? $('map-dock') : $('map-legend')]) if (shown(x)) bottom = Math.min(bottom, x.getBoundingClientRect().top - r.top - 10);
+  if (mobilePortrait() && $('panel').classList.contains('is-open')) bottom = Math.min(bottom, $('panel').getBoundingClientRect().top - r.top - 10);
+  let right = W - 12;
+  const nav = el.querySelector('.maplibregl-ctrl-top-right');
+  if (nav?.offsetWidth && nav.getBoundingClientRect().bottom - r.top > top) right = Math.min(right, nav.getBoundingClientRect().left - r.left - 8);
+  const left = 12;
+  if (bottom - top < 140) top = Math.max(4, bottom - 140);
+  return {left, top, right: Math.max(left + 120, right), bottom: Math.max(top + 120, bottom)};
+}
+/** The two-point view of the open place (3D), or its plan (2D) — once per place and drawn shape, never after the user moved. */
+function frameScene(b, t) {
+  const map = state.map;
+  if (!map || !t?.refs?.length) return false;
+  const fk = `${b.id}|${t.key}|${t.refs.length}|${state.view3d}`;
+  if (state.framed === fk || state.userCamera) return state.framed === fk;
+  // A new shape for the same place (its buildings arrived or grew) turns the camera to it at most MAX_REFITS times (Office).
+  const same = state.framedFor === `${b.id}|${state.view3d}`;
+  if (same && state.refits >= MAX_REFITS) return false;
+  state.refits = same ? state.refits + 1 : 0;
+  state.framedFor = `${b.id}|${state.view3d}`;
+  state.framed = fk;
+  const points = [...state.massing.fitPointsOf(t.refs, 18), ...(t.how === 'near' ? [[b.lon, b.lat, 0]] : [])];
+  const box = visibleBox(), W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
+  state.framedBox = box;
+  if (!state.view3d) {
+    const bounds = points.reduce((acc, q) => acc.extend([q[0], q[1]]), new maplibregl.LngLatBounds([points[0][0], points[0][1]], [points[0][0], points[0][1]]));
+    fitPitched(map, bounds, {preset: 'plan', padding: {top: box.top, left: box.left, right: W - box.right, bottom: H - box.bottom}, maxZoom: BUILDING_MAX_ZOOM, minZoom: b.area ? 13 : 14, animate: !reduced()});
+    return true;
+  }
+  const rings = state.massing.featuresOf(t.refs).flatMap(f => outerRings(f));
+  const obstacles = state.massing.obstaclesNear([b.lon, b.lat], 400, t.refs) || [];
+  const bearing = twoPointBearing(rings, map.getBearing(), obstacles);
+  fitBuilding(map, points, {box, bearing, alternates: [180, 90, -90].map(d => bearing + d), maxZoom: t.how === 'near' ? BUILDING_MAX_ZOOM - 1 : BUILDING_MAX_ZOOM, minZoom: b.area ? 13 : undefined, animate: !reduced()});
+  return true;
+}
+/** The free box changed after the place was framed (the legend gave way to the places' key): frame it again (Office). */
+function refitOnNewBox() {
+  const b = openBuildingRecord(), t = state.scene, f = state.framedBox;
+  if (!b || !t?.refs?.length || !f || !state.framed || state.userCamera || state.refits >= MAX_REFITS) return;
+  const n = visibleBox();
+  if (Math.max(Math.abs(n.top - f.top), Math.abs(n.bottom - f.bottom), Math.abs(n.left - f.left), Math.abs(n.right - f.right)) < 8) return;
+  state.framed = '';
+  frameScene(b, t);
+}
+/** 2D ↔ 3D: the columns of the areas, the city's buildings and the open place's view. */
+function setView3d(on, {fit = true} = {}) {
+  state.view3d = on;
+  $('toggle-3d').setAttribute('aria-pressed', String(on));
+  $('map').closest('.map-panel').classList.toggle('is-3d', on);
+  if (state.map && state.loaded) applyColumns();
+  const b = openBuildingRecord();
+  state.framed = '';
+  if (fit) { if (b) { state.userCamera = false; frameBuilding(b); } else fitView(); }
+  refreshScene();
+  save();
 }
 
 /* ---------- map events ---------- */
@@ -504,6 +725,8 @@ function initMap() {
     verb: L('กดเพื่อเปิดอาคาร', 'press to open the building'), reservedBottom: reserved, onSelect: id => openBuilding(id), minZoom: 14.5, maxLabels: 14});
   map.on('style.load', () => {
     installLayers(map, {provinces: state.provincesGeo, buildings: state.buildings?.geo || null});
+    installScene(map);
+    paintMap.quiet = undefined;
     state.selBuilding = null; state.hoverBuilding = null;
     state.loaded = true;
     state.shownFrame = ''; state.selUnit = null; state.hoverUnit = null; state.openProvince = null; state.hoverProvince = null;
@@ -512,6 +735,8 @@ function initMap() {
   map.on('load', () => { if (!state.lastFit) fitView(); window.dispatchEvent(new CustomEvent('citymeter:map-ready')); });
   map.on('moveend', keepThailandInView);
   map.on('zoomend', () => { if ((state.level !== 'country' && map.getZoom() >= BUILDING_CLOSE) !== state.columnsClose) applyColumns(); });
+  map.on('movestart', e => { if (e.originalEvent) state.userCamera = true; });
+  map.on('zoomend', () => { if ((map.getZoom() >= FILL_MAX_ZOOM) !== state.legendClose) renderLegend(); });
   map.on('click', onMapClick);
   map.on('mousemove', onMapMove);
   map.on('mouseout', clearHover);
@@ -578,9 +803,16 @@ function hitProvince(point) {
   return f ? String(f.id) : null;
 }
 function hitBuilding(point) {
-  const layers = [LAYERS.buildings, LAYERS.buildingPins].filter(l => state.map.getLayer(l));
+  const layers = [LAYERS.buildingPins].filter(l => state.map.getLayer(l));
   const f = layers.length ? state.map.queryRenderedFeatures(point, {layers})[0] : null;
-  return f ? state.buildings?.byId.get(String(f.properties.id)) || null : null;
+  if (f) return state.buildings?.byId.get(String(f.properties.id)) || null;
+  // A drawn building of the massing that holds a place's point (or is the open place's) opens that place.
+  const piece = state.massing?.hitTest(point);
+  if (!piece || !state.join) return null;
+  const key = state.join.keyOfPiece.get(piece.id);
+  if (state.scene?.refs?.includes(piece.id)) return openBuildingRecord();
+  const row = (state.join.byBuilding.get(key) || [])[0];
+  return row ? state.buildings?.byId.get(String(row.id).split('#')[0]) || null : null;
 }
 function onMapClick(e) {
   if (!state.loaded) return;
@@ -720,14 +952,7 @@ function wireEvents() {
   $('theme').onchange = applyTheme;
   $('country-map').onclick = openCountry;
   $('fit-map').onclick = fitView;
-  $('toggle-3d').onclick = () => {
-    state.view3d = !state.view3d;
-    $('toggle-3d').setAttribute('aria-pressed', String(state.view3d));
-    $('map').closest('.map-panel').classList.toggle('is-3d', state.view3d);
-    if (state.map && state.loaded) setColumns(state.map, state.view3d, state.level === 'country');
-    fitView();
-    save();
-  };
+  $('toggle-3d').onclick = () => setView3d(!state.view3d, {fit: true});
   $('open-table').onclick = () => (state.tableOpen ? closeTable() : openTable());
   $('toggle-table').onclick = closeTable;
   $('prev-page').onclick = () => { state.page = Math.max(0, state.page - 1); renderTablePanel(); };
@@ -776,6 +1001,10 @@ async function init() {
   }
 }
 async function startMap() {
+  // The massing re-reads the basemap's own tiles (its TileJSON names them) and CityMETER Building V4 per CityMETER unit.
+  fetch(TILEJSON_URL).then(r => r.json()).then(j => { state.tileTemplate = j.tiles?.[0] || ''; refreshScene(); }).catch(e => { partial('basemap'); console.warn('TileJSON', e); });
+  state.buildingUnits = createBuildingUnitStore({fetchJSON, version: RELEASE, onLoad: () => refreshScene(), onError: (code, e) => console.warn('Building units', code, e)});
+  state.buildingUnits.loadIndex();
   try { await loadMapLibrary(); initMap(); } catch (e) {
     console.error(e);
     const f = $('map-failure');

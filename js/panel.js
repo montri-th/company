@@ -299,7 +299,7 @@ export function venueLink(v) {
   return `${DEMO_BASE}/${demo}/?e=${item}:${encodeURIComponent(v.key || v.id)}${EN ? '&lang=en' : ''}`;
 }
 export function buildingProvenance() {
-  return `<p class="provenance"><strong>${esc(L('ที่มา', 'Source'))}</strong> ${esc(L('research.TH.company แท็บ 37_BUILDING_LINKS (company-r1) และ 40_BUILDING_LINKS_R2 (company-r2)', 'research.TH.company tabs 37_BUILDING_LINKS (company-r1) and 40_BUILDING_LINKS_R2 (company-r2)'))} · ${esc(L('รายชื่อผู้ประกอบการจด VAT กรมสรรพากร จับคู่กับชุดข้อมูล CityMETER ของสถานที่นั้น (ศูนย์การค้า สำนักงาน โรงพยาบาล ที่พัก นิคม โรงงาน มหาวิทยาลัย โรงเรียน ราชการ) · รูปอาคาร CityMETER Building V4', 'Revenue Department VAT list matched to the CityMETER dataset of each place (shopping centers, offices, hospitals, hotels, industrial estates, factories, universities, schools, government offices) · building shapes CityMETER Building V4'))} · ${esc(L('ไฟล์ 13 พ.ย. 2569 · อ่านรูปอาคาร 13 ธ.ค. 2569', 'file of 13 Nov 2026 · shapes read 13 Dec 2026'))} · ${esc(L('ที่อยู่จด VAT ในตำบลเดียวกับสถานที่', 'the registered VAT address, in the place’s subdistrict'))} · <button type="button" class="link-button" data-action="open-help" data-section="method">${esc(L('วิธีนับ', 'How it counts'))}</button></p>`;
+  return `<p class="provenance"><strong>${esc(L('ที่มา', 'Source'))}</strong> ${esc(L('research.TH.company แท็บ 37_BUILDING_LINKS (company-r1) และ 40_BUILDING_LINKS_R2 (company-r2)', 'research.TH.company tabs 37_BUILDING_LINKS (company-r1) and 40_BUILDING_LINKS_R2 (company-r2)'))} · ${esc(L('รายชื่อผู้ประกอบการจด VAT กรมสรรพากร จับคู่กับชุดข้อมูล CityMETER ของสถานที่นั้น (ศูนย์การค้า สำนักงาน โรงพยาบาล ที่พัก นิคม โรงงาน มหาวิทยาลัย โรงเรียน ราชการ) · อาคาร OpenStreetMap หรือ CityMETER Building V4 ตามหน่วยของ CityMETER · ไซต์และแนวเขตจากชุดข้อมูลของสถานที่', 'Revenue Department VAT list matched to the CityMETER dataset of each place (shopping centers, offices, hospitals, hotels, industrial estates, factories, universities, schools, government offices) · buildings OpenStreetMap or CityMETER Building V4 by CityMETER unit · sites and outlines from each place’s dataset'))} · ${esc(L('ไฟล์ 13 พ.ย. 2569 · อาคารอ่านขณะแสดงผล', 'file of 13 Nov 2026 · buildings read as the map draws them'))} · ${esc(L('ที่อยู่จด VAT ในตำบลเดียวกับสถานที่', 'the registered VAT address, in the place’s subdistrict'))} · <button type="button" class="link-button" data-action="open-help" data-section="method">${esc(L('วิธีนับ', 'How it counts'))}</button></p>`;
 }
 /** Buildings of an area, most establishments first: one bar each, pressing it opens the building. */
 export function buildingsSection(list, {limit = 8} = {}) {
@@ -315,12 +315,15 @@ export function renderBuilding(c, b) {
   const d = ui != null ? index.districtByCode.get(index.units.d[ui]) : null, p = ui != null ? index.provinceById.get(index.units.p[ui]) : null;
   const where = [ui != null ? unitName(index, ui, {word: true}) : '', d ? districtName(d, {word: true}) : '', p ? provinceName(p) : ''].filter(Boolean).join(' · ');
   const kinds = [...new Set(b.venues.map(v => v.kind))].map(kindWord).join(L(' และ', ' and '));
+  // A place of several buildings (its demo's research site) or an outline (an estate, a campus) reads as a place.
+  const place = Boolean(b.site || b.area);
+  const sc = c.scene || {};
   const all = c.buildings?.list || [];
   const rank = 1 + all.filter(x => x.est > b.est).length;
   const parts = [];
   parts.push(`<header class="li-head"><p class="eyebrow">${esc(kinds)}${where ? ` · <span${EN ? KEEP_TH : ''}>${esc(where)}</span>` : ''}</p><h2${nameAttr(b.nameEn)}>${esc(buildingName(b))}</h2></header>`);
   parts.push(aha({
-    eyebrow: b.site ? L('สถานประกอบการที่จด VAT ด้วยที่อยู่ในสถานที่นี้', 'VAT establishments registered in this place') : L('สถานประกอบการที่จด VAT ด้วยที่อยู่อาคารนี้', 'VAT establishments registered at this building'),
+    eyebrow: place ? L('สถานประกอบการที่จด VAT ด้วยที่อยู่ในสถานที่นี้', 'VAT establishments registered in this place') : L('สถานประกอบการที่จด VAT ด้วยที่อยู่อาคารนี้', 'VAT establishments registered at this building'),
     number: num(b.est),
     headline: esc(L(`แห่ง · มากเป็นอันดับ ${num(rank)} จาก ${num(all.length)} อาคารและสถานที่ที่จับคู่ได้`, `establishments · number ${num(rank)} of the ${num(all.length)} matched buildings and places`)),
     copy: esc(L(`สำนักงานใหญ่ ${num(b.hq)} · สาขา ${num(b.br)} · นิติบุคคล ${num(b.ent)} ราย`, `${num(b.hq)} head offices · ${num(b.br)} branches · ${num(b.ent)} juristic persons`)),
@@ -329,11 +332,11 @@ export function renderBuilding(c, b) {
     {value: num(b.hq), label: L('สำนักงานใหญ่', 'Head offices')},
     {value: num(b.br), label: L('สาขา', 'Branches')},
     {value: num(b.ent), label: L('นิติบุคคล', 'Juristic persons')},
-    b.h ? {value: num(Math.round(b.h)), label: L('ม. ความสูงอาคาร', 'm building height'), sub: L('CityMETER Building V4', 'CityMETER Building V4')} : null,
+    sc.heightM > 0 ? {value: num(Math.round(sc.heightM)), label: place ? L('ม. อาคารที่สูงที่สุด', 'm tallest building') : L('ม. ความสูงอาคาร', 'm building height'), sub: sc.cm ? 'CityMETER Building V4' : 'OpenStreetMap'} : null,
   ]));
-  parts.push(`<p class="hint co-scope">${esc(b.site ? L('นับเฉพาะสถานประกอบการที่ที่อยู่จด VAT จับคู่กับสถานที่นี้ได้ (ความเชื่อมั่นสูง) จึงเป็นอย่างน้อย ไม่ใช่ทุกบริษัทในสถานที่', 'Only establishments whose registered VAT address matches this place (high confidence): at least these, not every company there') : L('นับเฉพาะสถานประกอบการที่ที่อยู่จด VAT จับคู่กับอาคารนี้ได้ (ความเชื่อมั่นสูง) จึงเป็นอย่างน้อย ไม่ใช่ทุกบริษัทในอาคาร', 'Only establishments whose registered VAT address matches this building (high confidence): at least these, not every company in the building'))}</p>`);
+  parts.push(`<p class="hint co-scope">${esc(place ? L('นับเฉพาะสถานประกอบการที่ที่อยู่จด VAT จับคู่กับสถานที่นี้ได้ (ความเชื่อมั่นสูง) จึงเป็นอย่างน้อย ไม่ใช่ทุกบริษัทในสถานที่', 'Only establishments whose registered VAT address matches this place (high confidence): at least these, not every company there') : L('นับเฉพาะสถานประกอบการที่ที่อยู่จด VAT จับคู่กับอาคารนี้ได้ (ความเชื่อมั่นสูง) จึงเป็นอย่างน้อย ไม่ใช่ทุกบริษัทในอาคาร', 'Only establishments whose registered VAT address matches this building (high confidence): at least these, not every company in the building'))}</p>`);
   const venues = b.venues.map(v => `<li><a class="text-link" href="${esc(venueLink(v))}"${nameAttr(v.nameEn)}>${esc(EN && v.nameEn ? v.nameEn : v.name)}</a> <span class="hint">${esc(kindWord(v.kind))} · ${esc(L(`${num(v.n)} แห่ง`, `${num(v.n)} establishments`))}</span></li>`).join('');
-  parts.push(section(b.site ? L('ดูสถานที่นี้ในชุดข้อมูลของมัน', 'See this place in its own dataset') : L('ดูอาคารนี้ในชุดข้อมูลของมัน', 'See this building in its own dataset'), `<ul class="co-venues">${venues}</ul>`));
+  parts.push(section(place ? L('ดูสถานที่นี้ในชุดข้อมูลของมัน', 'See this place in its own dataset') : L('ดูอาคารนี้ในชุดข้อมูลของมัน', 'See this building in its own dataset'), `<ul class="co-venues">${venues}</ul>`));
   const names = c.buildings?.names || [];
   const row = ([t, br, k]) => {
     const co = c.companiesById?.get(t);
@@ -345,15 +348,20 @@ export function renderBuilding(c, b) {
   parts.push(section(L('นิติบุคคลที่จด VAT ที่อยู่นี้', 'Juristic persons registered here'),
     `<ul class="co-tenants">${first.map(row).join('')}</ul>${rest.length ? `<details class="co-more"><summary>${esc(L(`ดูอีก ${num(rest.length)} แห่ง`, `${num(rest.length)} more`))}</summary><ul class="co-tenants">${rest.map(row).join('')}</ul></details>` : ''}`,
     esc(L('เรียงสำนักงานใหญ่ก่อน แล้วตามชื่อ · กดชื่อที่มีสาขาตั้งแต่ 10 แห่งเพื่อเปิดทั้งเครือ', 'Head offices first, then by name · press a name with 10 or more establishments to open it'))));
+  // How the map draws it (0.4.0): the family's massing round the place (js/app.js#targetOf).
+  const kw = kindWord(b.kind);
   const basis = {
-    'point-in': L('รูปอาคารคือชิ้นของ CityMETER Building V4 ที่จุดของอาคารตกอยู่', 'The shape is the CityMETER Building V4 piece the venue’s point falls in'),
-    'tallest-within-40m': L('รูปอาคารคือชิ้นที่สูงที่สุดในรัศมี 40 ม. ซึ่งจำนวนชั้นใกล้กับข้อมูลอาคารสำนักงาน', 'The shape is the tallest piece within 40 m, whose floors match the office record'),
-    'largest-within-25m': L('รูปอาคารคือชิ้นที่ใหญ่ที่สุดในรัศมี 25 ม. จากจุดของศูนย์การค้า', 'The shape is the largest piece within 25 m of the shopping center’s point'),
-    'none': L('ยังไม่มีรูปอาคารที่แน่ใจ จึงแสดงเป็นหมุดที่จุดของอาคาร', 'No sure building shape yet, so the map shows a pin at the venue’s point'),
-    'site': L('เป็นสถานที่ทั้งแห่ง (นิคม โรงงาน วิทยาเขต หรือโรงเรียน) ไม่ใช่อาคารเดียว จึงแสดงเป็นหมุดที่จุดของสถานที่', 'A whole place (an estate, a factory, a campus or a school), not one building, so the map shows a pin at its point'),
-  }[b.basis] || '';
+    site: L(`อาคาร ${num(sc.n || 0)} หลังของไซต์ตามชุดข้อมูล${kw}${b.site?.source ? ` (${b.site.source}${b.site.on ? ` · ตรวจ ${b.site.on}` : ''})` : ''} สีเดียวกันทั้งไซต์`,
+      `The ${num(sc.n || 0)} buildings of the site in the ${kw} dataset${b.site?.source ? ` (${b.site.source}${b.site.on ? ` · checked ${b.site.on}` : ''})` : ''}, in one colour`),
+    area: L(`อาคาร ${num(sc.n || 0)} หลังในแนวเขตของ${kw}จากชุดข้อมูลของมัน${b.area?.source ? ` (${b.area.source})` : ''} · เส้นประคือแนวเขต`,
+      `The ${num(sc.n || 0)} buildings inside the ${kw}'s outline in its dataset${b.area?.source ? ` (${b.area.source})` : ''} · the dashed line is the outline`),
+    point: L('อาคารที่จุดของสถานที่ตกอยู่ ทุกส่วนของอาคาร จาก CityMETER Building V4 หรือ OpenStreetMap ตามหน่วยของ CityMETER', 'The building the venue’s point falls in, every piece of it, from CityMETER Building V4 or OpenStreetMap by CityMETER unit'),
+    near: L(`จุดของสถานที่ไม่ตกในอาคารใด จึงเน้นอาคารที่ใกล้หมุดที่สุด${sc.distanceM ? ` (${num(Math.round(sc.distanceM))} ม.)` : ''}`, `The venue’s point falls in no building, so the map shows the building nearest the pin${sc.distanceM ? ` (${num(Math.round(sc.distanceM))} m)` : ''}`),
+    none: L('ยังไม่พบอาคารรอบจุดนี้ในข้อมูลอาคาร จึงแสดงเป็นหมุด', 'No building round this point in the building data yet, so the map shows a pin'),
+    loading: L('กำลังวาดอาคารรอบสถานที่…', 'Drawing the buildings round the place…'),
+  }[sc.how || 'loading'] || '';
   if (basis) parts.push(`<p class="hint">${esc(basis)}</p>`);
-  parts.push(`<p><button type="button" class="btn quiet" data-action="close-building">${esc(b.site ? L('ปิดสถานที่นี้', 'Close this place') : L('ปิดอาคารนี้', 'Close this building'))}</button></p>`);
+  parts.push(`<p><button type="button" class="btn quiet" data-action="close-building">${esc(place ? L('ปิดสถานที่นี้', 'Close this place') : L('ปิดอาคารนี้', 'Close this building'))}</button></p>`);
   parts.push(buildingProvenance());
   return parts.join('');
 }
