@@ -40,3 +40,10 @@ export function registerDataNames(index) {
   registerNames(pairs);
   keepThai(thai);
 }
+
+/** Names with no English source that stand alone in the title, the announcement or a crumb on an English page:
+ * juristic persons (the VAT list is Thai only) and buildings without an English name stay Thai and count as kept. */
+export function keepDataNames(list) {
+  if (LANG !== 'en' || !list?.length) return;
+  keepThai(list);
+}

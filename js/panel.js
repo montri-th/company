@@ -171,6 +171,7 @@ export function renderProvince(c, id) {
     barList(ds.slice(0, 8).map(d => ({id: d.code, name: districtName(d), lang: EN && !d.en ? 'th' : '', value: valueOf(m.key, d), action: 'open-district'})), {unit: unitWord(m)}),
     ds.length > 8 ? esc(L(`ทั้งหมด ${num(ds.length)} ${id === 'BKK' ? 'เขต' : 'อำเภอ'} ดูได้ในรายชื่อทั้งหมด`, `All ${num(ds.length)} districts are in the full list`)) : ''));
   parts.push(seriesBlocks(c.series, id));
+  parts.push(buildingsSection(c.buildings?.byProvince.get(id)));
   parts.push(section(L('สำนักงานใหญ่ในจังหวัดที่มีสถานประกอบการมากที่สุด', 'Head offices here with the most establishments'), companiesList(p.topHQ)));
   parts.push(section(L('นิติบุคคลที่มีสาขาในจังหวัดมากที่สุด', 'Juristic persons with the most branches here'), companiesList(p.topBr, {unitTh: 'สาขา', unitEn: 'branches'})));
   parts.push(section(L('สำนักงานใหญ่ตามรูปแบบนิติบุคคล', 'Head offices by legal form'), formsBlock(p.forms)));
@@ -207,6 +208,7 @@ export function renderDistrict(c, code) {
   parts.push(section(L(`${d.p === 'BKK' ? 'แขวง' : 'ตำบล'}ใน${districtName(d, {word: true})}`, d.en ? `Subdistricts of ${d.en}` : 'Subdistricts of this district'),
     barList(list.slice(0, 12).map(i => ({id: i, name: unitName(index, i), lang: EN && !index.units.en[i] ? 'th' : '', value: unitValue(index, m.key, i), action: 'open-unit'})), {unit: unitWord(m)}),
     d.nosub ? esc(L(`อีก ${num(d.nosub)} แถวระบุได้แค่${d.p === 'BKK' ? 'เขต' : 'อำเภอ'} (ชื่อ${d.p === 'BKK' ? 'แขวง' : 'ตำบล'}เดิมก่อนแบ่งใหม่) นับรวมในยอดของ${d.p === 'BKK' ? 'เขต' : 'อำเภอ'}`, `${num(d.nosub)} more rows name only the district (an old subdistrict name before a split) and count in the district total`)) : ''));
+  parts.push(buildingsSection(c.buildings?.byDistrict.get(code)));
   if (top) {
     parts.push(section(L('สำนักงานใหญ่ที่มีสถานประกอบการมากที่สุด', 'Head offices here with the most establishments'), companiesList(top.hq)));
     parts.push(section(L('นิติบุคคลที่มีสาขาที่นี่มากที่สุด', 'Juristic persons with the most branches here'), companiesList(top.br, {unitTh: 'สาขา', unitEn: 'branches'})));
@@ -242,6 +244,7 @@ export function renderUnit(c, i) {
     {value: num(areaKm2(u.areaSqm[i]), areaKm2(u.areaSqm[i]) < 10 ? 2 : 1), label: L('ตร.กม.', 'km²')},
   ]));
   parts.push(scope());
+  parts.push(buildingsSection(c.buildings?.byUnit.get(i)));
   if (top) {
     parts.push(section(L('สำนักงานใหญ่ที่นี่ที่มีสถานประกอบการมากที่สุด', 'Head offices here with the most establishments'), companiesList(top.hq),
       top.hq?.length ? '' : esc(L('สำนักงานใหญ่ที่นี่ไม่มีสาขา', 'No head office here has a branch'))));
@@ -271,9 +274,80 @@ export function renderCompany(c, co) {
   }));
   parts.push(section(L('สถานประกอบการตามจังหวัด', 'Establishments by province'), barList(provs.slice(0, 12), {unit: L('แห่ง', 'establishments')}),
     provs.length > 12 ? esc(L(`แผนที่ระบายสีทั้ง ${num(provs.length)} จังหวัด`, `The map colours all ${num(provs.length)} provinces`)) : ''));
+  const mine = c.buildings?.byCompany.get(co.id);
+  if (mine?.length) parts.push(section(L('อาคารที่จับคู่ที่อยู่จด VAT ได้', 'Buildings matched by registered address'),
+    barList(mine.slice(0, 12).map(([b, n]) => ({id: b.id, name: buildingName(b), sub: kindWord(b.kind), value: n, lang: EN && !b.nameEn ? 'th' : '', action: 'open-building'})), {unit: L('แห่ง', 'establishments')})));
   parts.push(`<p class="hint">${esc(L('หนึ่งสถานประกอบการคือหนึ่งรหัสสาขาที่จด VAT เช่น ร้านสาขาหรือจุดบริการ ไม่ใช่จำนวนพนักงานหรือยอดขาย', 'One establishment is one VAT branch number, such as a shop or a service point; not staff or sales'))}</p>`);
   parts.push(`<p><button type="button" class="btn quiet" data-action="close-company">${esc(L('ปิดนิติบุคคลนี้', 'Close this juristic person'))}</button></p>`);
   parts.push(provenance());
+  return parts.join('');
+}
+
+/* ---------- buildings (0.2.0: 37_BUILDING_LINKS) ---------- */
+const DEMO_BASE = 'https://citymeter.pages.dev';
+export const buildingName = b => (b ? (EN && b.nameEn ? b.nameEn : b.name) : '');
+const kindWord = k => (k === 'office' ? L('อาคารสำนักงาน', 'Office building') : L('ศูนย์การค้า', 'Shopping center'));
+/** Where to see a venue in its own demo (the family's address: e=venue:… in Shopping Center, e=office:… in Office). */
+export function venueLink(v) {
+  const path = v.kind === 'office' ? `office/?e=office:${encodeURIComponent(v.id)}` : `shoppingcenter/?e=venue:${encodeURIComponent(v.id)}`;
+  return `${DEMO_BASE}/${path}${EN ? '&lang=en' : ''}`;
+}
+export function buildingProvenance() {
+  return `<p class="provenance"><strong>${esc(L('ที่มา', 'Source'))}</strong> ${esc(L('research.TH.company แท็บ 37_BUILDING_LINKS (รุ่น company-r1)', 'research.TH.company tab 37_BUILDING_LINKS (release company-r1)'))} · ${esc(L('รายชื่อผู้ประกอบการจด VAT กรมสรรพากร จับคู่กับ CityMETER Shopping Center และ Office · รูปอาคาร CityMETER Building V4', 'Revenue Department VAT list matched to CityMETER Shopping Center and Office · building shapes CityMETER Building V4'))} · ${esc(L('ไฟล์ 13 พ.ย. 2569 · อ่านรูปอาคาร 13 ธ.ค. 2569', 'file of 13 Nov 2026 · shapes read 13 Dec 2026'))} · ${esc(L('ที่อยู่จด VAT ในตำบลเดียวกับอาคาร', 'the registered VAT address, in the building’s subdistrict'))} · <button type="button" class="link-button" data-action="open-help" data-section="method">${esc(L('วิธีนับ', 'How it counts'))}</button></p>`;
+}
+/** Buildings of an area, most establishments first: one bar each, pressing it opens the building. */
+export function buildingsSection(list, {limit = 8} = {}) {
+  if (!list?.length) return '';
+  const items = list.slice(0, limit).map(b => ({id: b.id, name: buildingName(b), sub: kindWord(b.kind), value: b.est, lang: EN && !b.nameEn ? 'th' : '', action: 'open-building'}));
+  return section(L('อาคารที่มีสถานประกอบการจด VAT มากที่สุด', 'Buildings with the most VAT establishments'), barList(items, {unit: L('แห่ง', 'establishments')}),
+    esc(L(`จับคู่ที่อยู่จด VAT กับชื่ออาคารและเลขที่ได้ ${num(list.length)} อาคารในพื้นที่นี้ · อย่างน้อยเท่านี้ ไม่ใช่ทุกบริษัทในอาคาร`, `${num(list.length)} buildings here matched by registered address · at least these, not every company in a building`)));
+}
+export function renderBuilding(c, b) {
+  const {index} = c;
+  if (!b) return `<p class="hint">${esc(L('กำลังโหลดอาคาร…', 'Loading the building…'))}</p>`;
+  const ui = index.byCode.get(b.s);
+  const d = ui != null ? index.districtByCode.get(index.units.d[ui]) : null, p = ui != null ? index.provinceById.get(index.units.p[ui]) : null;
+  const where = [ui != null ? unitName(index, ui, {word: true}) : '', d ? districtName(d, {word: true}) : '', p ? provinceName(p) : ''].filter(Boolean).join(' · ');
+  const kinds = [...new Set(b.venues.map(v => v.kind))].map(kindWord).join(L(' และ', ' and '));
+  const all = c.buildings?.list || [];
+  const rank = 1 + all.filter(x => x.est > b.est).length;
+  const parts = [];
+  parts.push(`<header class="li-head"><p class="eyebrow">${esc(kinds)}${where ? ` · <span${EN ? KEEP_TH : ''}>${esc(where)}</span>` : ''}</p><h2${nameAttr(b.nameEn)}>${esc(buildingName(b))}</h2></header>`);
+  parts.push(aha({
+    eyebrow: L('สถานประกอบการที่จด VAT ด้วยที่อยู่อาคารนี้', 'VAT establishments registered at this building'),
+    number: num(b.est),
+    headline: esc(L(`แห่ง · มากเป็นอันดับ ${num(rank)} จาก ${num(all.length)} อาคารที่จับคู่ได้`, `establishments · number ${num(rank)} of the ${num(all.length)} matched buildings`)),
+    copy: esc(L(`สำนักงานใหญ่ ${num(b.hq)} · สาขา ${num(b.br)} · นิติบุคคล ${num(b.ent)} ราย`, `${num(b.hq)} head offices · ${num(b.br)} branches · ${num(b.ent)} juristic persons`)),
+  }));
+  parts.push(tiles([
+    {value: num(b.hq), label: L('สำนักงานใหญ่', 'Head offices')},
+    {value: num(b.br), label: L('สาขา', 'Branches')},
+    {value: num(b.ent), label: L('นิติบุคคล', 'Juristic persons')},
+    b.h ? {value: num(Math.round(b.h)), label: L('ม. ความสูงอาคาร', 'm building height'), sub: L('CityMETER Building V4', 'CityMETER Building V4')} : null,
+  ]));
+  parts.push(`<p class="hint co-scope">${esc(L('นับเฉพาะสถานประกอบการที่ที่อยู่จด VAT จับคู่กับอาคารนี้ได้ (ความเชื่อมั่นสูง) จึงเป็นอย่างน้อย ไม่ใช่ทุกบริษัทในอาคาร', 'Only establishments whose registered VAT address matches this building (high confidence): at least these, not every company in the building'))}</p>`);
+  const venues = b.venues.map(v => `<li><a class="text-link" href="${esc(venueLink(v))}"${nameAttr(v.nameEn)}>${esc(EN && v.nameEn ? v.nameEn : v.name)}</a> <span class="hint">${esc(kindWord(v.kind))} · ${esc(L(`${num(v.n)} แห่ง`, `${num(v.n)} establishments`))}</span></li>`).join('');
+  parts.push(section(L('ดูอาคารนี้ในชุดข้อมูลของมัน', 'See this building in its own dataset'), `<ul class="co-venues">${venues}</ul>`));
+  const names = c.buildings?.names || [];
+  const row = ([t, br, k]) => {
+    const co = c.companiesById?.get(t);
+    const label = `<span${KEEP_TH}>${esc(names[k] || t)}</span>`;
+    const what = br === '00000' ? L('สำนักงานใหญ่', 'Head office') : L(`สาขา ${br}`, `Branch ${br}`);
+    return `<li>${co ? `<button type="button" class="link-button" data-action="open-company" data-id="${esc(t)}">${label}</button>` : label} <span class="hint data-number">${esc(what)}</span></li>`;
+  };
+  const first = b.links.slice(0, 30), rest = b.links.slice(30);
+  parts.push(section(L('นิติบุคคลที่จด VAT ที่อยู่นี้', 'Juristic persons registered here'),
+    `<ul class="co-tenants">${first.map(row).join('')}</ul>${rest.length ? `<details class="co-more"><summary>${esc(L(`ดูอีก ${num(rest.length)} แห่ง`, `${num(rest.length)} more`))}</summary><ul class="co-tenants">${rest.map(row).join('')}</ul></details>` : ''}`,
+    esc(L('เรียงสำนักงานใหญ่ก่อน แล้วตามชื่อ · กดชื่อที่มีสาขาตั้งแต่ 10 แห่งเพื่อเปิดทั้งเครือ', 'Head offices first, then by name · press a name with 10 or more establishments to open it'))));
+  const basis = {
+    'point-in': L('รูปอาคารคือชิ้นของ CityMETER Building V4 ที่จุดของอาคารตกอยู่', 'The shape is the CityMETER Building V4 piece the venue’s point falls in'),
+    'tallest-within-40m': L('รูปอาคารคือชิ้นที่สูงที่สุดในรัศมี 40 ม. ซึ่งจำนวนชั้นใกล้กับข้อมูลอาคารสำนักงาน', 'The shape is the tallest piece within 40 m, whose floors match the office record'),
+    'largest-within-25m': L('รูปอาคารคือชิ้นที่ใหญ่ที่สุดในรัศมี 25 ม. จากจุดของศูนย์การค้า', 'The shape is the largest piece within 25 m of the shopping center’s point'),
+    'none': L('ยังไม่มีรูปอาคารที่แน่ใจ จึงแสดงเป็นหมุดที่จุดของอาคาร', 'No sure building shape yet, so the map shows a pin at the venue’s point'),
+  }[b.basis] || '';
+  if (basis) parts.push(`<p class="hint">${esc(basis)}</p>`);
+  parts.push(`<p><button type="button" class="btn quiet" data-action="close-building">${esc(L('ปิดอาคารนี้', 'Close this building'))}</button></p>`);
+  parts.push(buildingProvenance());
   return parts.join('');
 }
 

@@ -74,3 +74,40 @@ test('publication hygiene: no private sheet or Drive link and no credential in t
     assert.doesNotMatch(t, /(api[_-]?key|secret|token)\s*[:=]\s*['"][A-Za-z0-9_\-]{16,}/i, f);
   }
 });
+
+test('buildings (0.2.0): 37_BUILDING_LINKS drawn whole and honestly — counts, shapes, sources and no link left out silently', () => {
+  const B = readJSON('data/buildings.json');
+  const {meta, names, buildings} = B;
+  assert.equal(meta.links.tab, '37_BUILDING_LINKS');
+  assert.equal(meta.links.rows, 7679);
+  assert.equal(meta.links.venues, 195);
+  // every link row is shown or named as unresolved (its venue is not in the venue demo's file or has no point)
+  const shown = sum(buildings.map(b => b.links.length));
+  assert.equal(shown, meta.links.rowsShown);
+  assert.equal(shown + sum(meta.links.unresolved.map(u => u.rows)), meta.links.rows);
+  const ids = new Set();
+  for (const b of buildings) {
+    assert.ok(!ids.has(b.id), `unique ${b.id}`); ids.add(b.id);
+    assert.ok(/^(SC|VN|OFF)-[\w-]+$/.test(b.id), b.id);
+    assert.equal(b.est, b.links.length, `${b.id} establishments = its links`);
+    assert.equal(b.hq + b.br, b.est);
+    assert.equal(b.hq, b.links.filter(l => l[1] === '00000').length);
+    assert.equal(b.ent, new Set(b.links.map(l => l[0])).size);
+    assert.equal(sum(b.venues.map(v => v.n)) >= b.est, true, `${b.id} venues cover the building`);
+    for (const [t, br, k] of b.links) { assert.ok(/^\d{13}$/.test(t) && /^\d{5}$/.test(br)); assert.ok(names[k], `${b.id} name of ${t}`); }
+    assert.ok(Number.isFinite(b.lat) && Number.isFinite(b.lon) && b.lat > 5 && b.lat < 21 && b.lon > 97 && b.lon < 106, `${b.id} point in Thailand`);
+    assert.ok(/^\d{6}$/.test(b.s), `${b.id} subdistrict code`);
+    if (b.fp) {
+      assert.ok(['point-in', 'tallest-within-40m', 'largest-within-25m'].includes(b.basis), `${b.id} basis`);
+      assert.ok(b.h >= 6 && b.h < 400, `${b.id} height ${b.h}`);
+      for (const ring of b.fp) { assert.ok(ring.length >= 4); assert.deepEqual(ring[0], ring[ring.length - 1], `${b.id} closed ring`); }
+    } else {
+      assert.equal(b.basis, 'none', `${b.id} a pin says why`);
+      assert.equal(b.h, null);
+    }
+    for (const v of b.venues) assert.ok(!/[฀-๿]/.test(v.nameEn), `${v.id} English name carries no Thai`);
+  }
+  assert.equal(meta.footprints.drawn + meta.footprints.pins, buildings.length);
+  assert.equal(meta.footprints.source, 'CityMETER Building V4');
+  for (const ds of ['research.TH.shopping', 'research.TH.office']) assert.ok(/^[0-9a-f]{40}$/.test(meta.venueSources[ds].commit), `${ds} pinned to a commit`);
+});
