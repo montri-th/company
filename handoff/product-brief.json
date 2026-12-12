@@ -32,7 +32,7 @@
   ],
   "states": {
     "zero": "measured zero of the list (the list covers the whole country)",
-    "unassigned": "4,546 rows name a district only (old khwaeng of Bang Bon and Bang Na), 2 rows no district, 1 row no province: kept, counted at the level they name"
+    "unassigned": "4,394 rows name a district only (company-r2; 4,546 in company-r1, old khwaeng of Bang Bon and Bang Na, 152 placed by evidence), 2 rows no district, 1 row no province: kept, counted at the level they name"
   },
   "provenance": {
     "dataset": "research.TH.company (company-r1)",

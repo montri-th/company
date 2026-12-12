@@ -29,3 +29,10 @@ Run from the work folder that holds `gaz/`, `geom/`, `vat_coded.tsv`, the master
    since 0.4.0 only to group venues whose points fall in the same piece — the page draws the buildings itself.
 3. `python3 <repo>/scripts/build/buildings.py --links <master export.xlsx> --links2 <companion export.xlsx> --venues build/venues-all.json --names vat_coded.tsv --probe build/footprint-probe-r2.json --probe-date YYYY-MM-DD --out <repo>/data/buildings.json`
    writes `data/buildings.json` (rules in `DATA_METHOD.md` §8).
+
+## Areas of company-r2
+
+`vat_coded.tsv` with tab 39_SUBDISTRICT_RESOLUTION's `candidate_verified_r2` rows placed in their `resolved_subdistrict_code`
+(152 rows, each in the district it already names), then `aggregate.py` and `index.py` with `RELEASE=company-r2` and
+`AREA_SUMMARY=<note>`; the gate compares `build/agg.json` with 30_AREA_SUMMARY_R2 of the company-r2 companion export
+(0 differences).
