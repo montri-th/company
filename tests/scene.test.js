@@ -62,4 +62,7 @@ test('the scene follows the family: massing, x-ray, join and two-point camera ar
   assert.deepEqual([...order].sort((x, y) => x - y), order);
   // the city tier only in 3D, as Office
   assert.match(app, /city: state\.view3d, zoom:/);
+  // 0.4.1: a place opened before the map loaded (live: the places file before the basemap) still gets its buildings
+  const styleLoad = app.slice(app.indexOf("map.on('style.load'"), app.indexOf("map.on('load'"));
+  assert.match(styleLoad, /installScene\(map\)[\s\S]*state\.loaded = true[\s\S]*refreshScene\(\)/);
 });
