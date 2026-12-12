@@ -731,6 +731,8 @@ function initMap() {
     state.loaded = true;
     state.shownFrame = ''; state.selUnit = null; state.hoverUnit = null; state.openProvince = null; state.hoverProvince = null;
     paintMap({fit: false});
+    // The massing asks for its buildings once the style is in (a place opened before the map loaded, or a new theme).
+    refreshScene();
   });
   map.on('load', () => { if (!state.lastFit) fitView(); window.dispatchEvent(new CustomEvent('citymeter:map-ready')); });
   map.on('moveend', keepThailandInView);
