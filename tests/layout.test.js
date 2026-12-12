@@ -67,3 +67,20 @@ test('the map keeps Thailand on screen: a view that leaves it eases back by the 
   assert.match(app, /function keepThailandInView\(e\) \{\s*if \(!e\?\.originalEvent\) return;[\s\S]*?setTimeout\(\(\) => \{/);
   assert.match(app, /renderWorldCopies: false/);
 });
+
+test('the map credit stays readable on a phone: its live height lifts the dock, a folded credit lets it drop (0.1.1)', () => {
+  // On citymeter.pages.dev at 393 px (0.1.0) the dock stood over the first line of the two-line credit: the stylesheet
+  // fell back to 32 px because nothing measured it. A browser run at 393, 360 and 320 px found no overlap after the fix.
+  const app = readText('js/app.js');
+  assert.match(app, /function trackAttribution\(map\) \{[\s\S]*?const box = el\.getBoundingClientRect\(\);[\s\S]*?setProperty\('--attrib-height', `\$\{Math\.ceil\(box\.height\) \+ 10\}px`\)/);
+  assert.match(app, /const folded = el\.classList\.contains\('maplibregl-compact'\) && !el\.classList\.contains\('maplibregl-compact-show'\);[\s\S]*?classList\.toggle\('is-attrib-compact', folded\)/);
+  assert.match(app, /new MutationObserver\(schedule\)\.observe\(el, \{attributes: true, attributeFilter: \['class'\]\}\)/, 'folding the credit changes a class, not a size');
+  assert.match(app, /state\.attribObserver = trackAttribution\(map\);/, 'initMap measures the credit');
+  assert.match(css, /\.map-dock \{ position: absolute;[^}]*bottom: calc\(var\(--bottom-panel-height\) \+ var\(--attrib-height, 32px\) \+ 4px\)/);
+  assert.match(css, /\.map-panel\.is-attrib-compact \.map-dock \{ right: 46px; bottom: calc\(var\(--bottom-panel-height\) \+ 8px\); \}/);
+
+  // wider than a phone: legend and status above the open credit where the two cannot sit side by side
+  assert.match(app, /classList\.toggle\('is-legend-lifted', !mobilePortrait\(\) && !folded && box\.width > 0 && \(clash\(legend\) \|\| clash\(status\)\)\)/);
+  assert.match(css, /\.map-panel\.is-legend-lifted \.map-status \{ bottom: calc\(var\(--bottom-panel-height\) \+ var\(--attrib-height, 32px\) \+ 4px\); \}/);
+  assert.match(css, /\.map-panel\.is-legend-lifted \.map-legend \{ bottom: calc\(var\(--bottom-panel-height\) \+ var\(--attrib-height, 32px\) \+ 30px\); \}/);
+});
