@@ -415,14 +415,17 @@ function renderLabels() {
 }
 
 /* ---------- loading pieces ---------- */
+// citymeter-shell 0.7.1 (2026-12-13): right after a release a large file can take tens of seconds to arrive, so each
+// data file may take at least 90 s before the page gives up on it; the launch card then reloads the page once.
+const DATA_WAIT_MS = 90000;
 async function fetchJSON(url, {timeout = 30000} = {}) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), timeout);
+  const timer = setTimeout(() => ctl.abort(), Math.max(timeout, DATA_WAIT_MS));
   try {
     const r = await fetch(url, {signal: ctl.signal});
     if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.resource = url.split('?')[0]; e.status = r.status; throw e; }
     return await r.json();
-  } catch (e) { e.resource ||= url.split('?')[0]; throw e; } finally { clearTimeout(timer); }
+  } catch (e) { e.resource ||= url.split('?')[0]; e.phase ||= 'data'; throw e; } finally { clearTimeout(timer); }
 }
 const PARTIAL = {
   'data/provinces.geojson': ['ขอบจังหวัด', 'แผนที่ไม่แสดงขอบจังหวัด ตารางและแผงข้อมูลยังใช้ได้', 'Province outlines', 'The map shows no province outlines; the panel and the table still work'],
@@ -1024,7 +1027,7 @@ async function init() {
     window.dispatchEvent(new CustomEvent('citymeter:ready'));
     startMap();
   } catch (e) {
-    window.dispatchEvent(new CustomEvent('citymeter:load-error', {detail: {message: L('โหลดข้อมูลนิติบุคคลไม่สำเร็จ กรุณาลองใหม่', 'The data did not load; please try again'), error: e}}));
+    window.dispatchEvent(new CustomEvent('citymeter:load-error', {detail: {message: L('โหลดข้อมูลนิติบุคคลไม่สำเร็จ กรุณาลองใหม่', 'The data did not load; please try again'), resource: e.resource, status: e.status, phase: e.phase || 'startup', diagnostic: e.message, error: e}}));
     console.error(e);
   }
 }
