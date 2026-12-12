@@ -348,19 +348,20 @@ export function renderBuilding(c, b) {
   parts.push(section(L('นิติบุคคลที่จด VAT ที่อยู่นี้', 'Juristic persons registered here'),
     `<ul class="co-tenants">${first.map(row).join('')}</ul>${rest.length ? `<details class="co-more"><summary>${esc(L(`ดูอีก ${num(rest.length)} แห่ง`, `${num(rest.length)} more`))}</summary><ul class="co-tenants">${rest.map(row).join('')}</ul></details>` : ''}`,
     esc(L('เรียงสำนักงานใหญ่ก่อน แล้วตามชื่อ · กดชื่อที่มีสาขาตั้งแต่ 10 แห่งเพื่อเปิดทั้งเครือ', 'Head offices first, then by name · press a name with 10 or more establishments to open it'))));
-  // How the map draws it (0.4.0): the family's massing round the place (js/app.js#targetOf).
-  const kw = kindWord(b.kind);
+  // How the map draws it (0.4.0): the family's massing round the place (js/app.js#targetOf). A dataset's own source
+  // text stays as written (Thai on the English page, lang="th", as the family keeps data names — 0.4.2).
+  const kw = kindWord(b.kind), kwIn = EN ? kw.toLowerCase() : kw, n = num(sc.n || 0);
+  const dataText = x => (EN && /[\u0E00-\u0E7F]/.test(x) ? `<span lang="th" translate="no">${esc(x)}</span>` : esc(x));
+  const src = (x, on) => (x ? ` (${dataText(x)}${on ? esc(L(` · ตรวจ ${on}`, ` · checked ${on}`)) : ''})` : '');
   const basis = {
-    site: L(`อาคาร ${num(sc.n || 0)} หลังของไซต์ตามชุดข้อมูล${kw}${b.site?.source ? ` (${b.site.source}${b.site.on ? ` · ตรวจ ${b.site.on}` : ''})` : ''} สีเดียวกันทั้งไซต์`,
-      `The ${num(sc.n || 0)} buildings of the site in the ${kw} dataset${b.site?.source ? ` (${b.site.source}${b.site.on ? ` · checked ${b.site.on}` : ''})` : ''}, in one colour`),
-    area: L(`อาคาร ${num(sc.n || 0)} หลังในแนวเขตของ${kw}จากชุดข้อมูลของมัน${b.area?.source ? ` (${b.area.source})` : ''} · เส้นประคือแนวเขต`,
-      `The ${num(sc.n || 0)} buildings inside the ${kw}'s outline in its dataset${b.area?.source ? ` (${b.area.source})` : ''} · the dashed line is the outline`),
-    point: L('อาคารที่จุดของสถานที่ตกอยู่ ทุกส่วนของอาคาร จาก CityMETER Building V4 หรือ OpenStreetMap ตามหน่วยของ CityMETER', 'The building the venue’s point falls in, every piece of it, from CityMETER Building V4 or OpenStreetMap by CityMETER unit'),
-    near: L(`จุดของสถานที่ไม่ตกในอาคารใด จึงเน้นอาคารที่ใกล้หมุดที่สุด${sc.distanceM ? ` (${num(Math.round(sc.distanceM))} ม.)` : ''}`, `The venue’s point falls in no building, so the map shows the building nearest the pin${sc.distanceM ? ` (${num(Math.round(sc.distanceM))} m)` : ''}`),
-    none: L('ยังไม่พบอาคารรอบจุดนี้ในข้อมูลอาคาร จึงแสดงเป็นหมุด', 'No building round this point in the building data yet, so the map shows a pin'),
-    loading: L('กำลังวาดอาคารรอบสถานที่…', 'Drawing the buildings round the place…'),
+    site: esc(L(`อาคาร ${n} หลังของไซต์ตามชุดข้อมูล${kw}`, `The ${n} buildings of the site in the ${kwIn} dataset`)) + src(b.site?.source, b.site?.on) + esc(L(' สีเดียวกันทั้งไซต์', ', in one colour')),
+    area: esc(L(`อาคาร ${n} หลังในแนวเขตของ${kw}จากชุดข้อมูลของมัน`, `The ${n} buildings inside the ${kwIn}’s outline in its dataset`)) + src(b.area?.source) + esc(L(' · เส้นประคือแนวเขต', ' · the dashed line is the outline')),
+    point: esc(L('อาคารที่จุดของสถานที่ตกอยู่ ทุกส่วนของอาคาร จาก CityMETER Building V4 หรือ OpenStreetMap ตามหน่วยของ CityMETER', 'The building the venue’s point falls in, every piece of it, from CityMETER Building V4 or OpenStreetMap by CityMETER unit')),
+    near: esc(L(`จุดของสถานที่ไม่ตกในอาคารใด จึงเน้นอาคารที่ใกล้หมุดที่สุด${sc.distanceM ? ` (${num(Math.round(sc.distanceM))} ม.)` : ''}`, `The venue’s point falls in no building, so the map shows the building nearest the pin${sc.distanceM ? ` (${num(Math.round(sc.distanceM))} m)` : ''}`)),
+    none: esc(L('ยังไม่พบอาคารรอบจุดนี้ในข้อมูลอาคาร จึงแสดงเป็นหมุด', 'No building round this point in the building data yet, so the map shows a pin')),
+    loading: esc(L('กำลังวาดอาคารรอบสถานที่…', 'Drawing the buildings round the place…')),
   }[sc.how || 'loading'] || '';
-  if (basis) parts.push(`<p class="hint">${esc(basis)}</p>`);
+  if (basis) parts.push(`<p class="hint">${basis}</p>`);
   parts.push(`<p><button type="button" class="btn quiet" data-action="close-building">${esc(place ? L('ปิดสถานที่นี้', 'Close this place') : L('ปิดอาคารนี้', 'Close this building'))}</button></p>`);
   parts.push(buildingProvenance());
   return parts.join('');

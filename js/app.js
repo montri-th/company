@@ -279,19 +279,44 @@ function renderLegend() {
   // 0.2.0: where the open province has matched buildings, their own 41-sample key (a different count, a different ramp).
   const bm = state.buildings?.model, here = state.level !== 'country' && state.buildings?.byProvince.get(state.province)?.length;
   const placeTitle = L('อาคารและสถานที่ · สถานประกอบการที่จด VAT (แห่ง)', 'Buildings and places · VAT establishments');
-  const openKey = openBuildingRecord() ? `<span class="co-open-key"><span class="co-open-swatch" aria-hidden="true"></span>${esc(state.scene?.how === 'near' ? L('อาคารใกล้หมุด', 'Building nearest the pin') : L('อาคารที่เปิด', 'The open building'))}</span>` : '';
+  const how = state.scene?.how;
+  const openWord = how === 'near' ? L('อาคารใกล้หมุด', 'Building nearest the pin') : how === 'site' || how === 'area' ? L('อาคารของสถานที่ที่เปิด', 'The open place’s buildings') : L('อาคารที่เปิด', 'The open building');
+  const openKey = openBuildingRecord() ? `<span class="co-open-key"><span class="co-open-swatch" aria-hidden="true"></span>${esc(openWord)}</span>` : '';
   // 0.4.0: from FILL_MAX_ZOOM the areas' colour is no longer drawn (the buildings are), so the legend keys only what is on the map.
   state.legendClose = Boolean(state.map && state.loaded && state.map.getZoom() >= FILL_MAX_ZOOM);
   if (state.legendClose && bm?.levels?.length && here) {
     $('legend-title').textContent = placeTitle;
     $('legend-body').innerHTML = `<div class="legend-block co-building-key">${rampLegendHTML(bm)}${openKey}</div>`;
+    requestAnimationFrame(() => spaceTicks($('map-legend')));
     refitOnNewBox();
     return;
   }
   $('legend-title').textContent = model ? `${title} (${model.unit})` : title || '';
   $('legend-body').innerHTML = model?.levels?.length ? rampLegendHTML(model) : `<span class="hint">${esc(L('ไม่มีค่าที่นับได้', 'Nothing counted'))}</span>`;
   if (bm?.levels?.length && here) $('legend-body').insertAdjacentHTML('beforeend', `<div class="legend-block co-building-key"><span class="legend-title">${esc(placeTitle)}</span>${rampLegendHTML(bm)}${openKey}</div>`);
+  requestAnimationFrame(() => spaceTicks($('map-legend')));
   refitOnNewBox();
+}
+/**
+ * A tick whose label would touch its neighbour on its ramp's actual width steps aside (.ramp-tick.is-crowded), the
+ * last one always stays (Commercial District js/app.js#spaceTicks; 0.4.2: the places' key at 393 px showed “42662”).
+ */
+function spaceTicks(root) {
+  for (const ramp of root?.querySelectorAll('.ramp-ticks') || []) {
+    const ticks = [...ramp.querySelectorAll('.ramp-tick')];
+    ticks.forEach(t => t.classList.remove('is-crowded'));
+    if (ticks.length < 3 || !ramp.offsetWidth) continue;
+    const shown = [ticks[0]];
+    for (const t of ticks.slice(1)) {
+      const last = t === ticks.at(-1);
+      while (shown.length > 1 && shown.at(-1).getBoundingClientRect().right + 4 > t.getBoundingClientRect().left) {
+        if (!last) break;
+        shown.pop().classList.add('is-crowded');
+      }
+      if (shown.at(-1).getBoundingClientRect().right + 4 > t.getBoundingClientRect().left && !last) { t.classList.add('is-crowded'); continue; }
+      shown.push(t);
+    }
+  }
 }
 
 /* ---------- map ---------- */
@@ -770,6 +795,7 @@ function trackAttribution(map) {
     panel.classList.toggle('is-legend-lifted', !mobilePortrait() && !folded && box.width > 0 && (clash(legend) || clash(status)));
     state.provinceLabels?.layout();
     state.unitLabels?.layout();
+    spaceTicks(legend);
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(set); };
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
