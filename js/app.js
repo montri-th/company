@@ -87,7 +87,9 @@ function restore(own) {
   state.company = null;
   if (state.companyId) loadCompanies().then(() => { state.company = state.companies?.byId.get(state.companyId) || null; if (!state.company) state.companyId = ''; update(); });
   const building = own.get('building');
-  state.buildingId = building && /^[A-Z]{2,3}-[\w-]+$/.test(building) ? building : '';
+  // a venue id of any family dataset (SC-…, OFF-…, CMH-…, HOTEL-TAT-…, EST-IEAT-…, factory-reg:…, a uuid): checked against
+  // data/buildings.json once it loads, never trusted as markup
+  state.buildingId = building && /^[\w][\w:.-]{1,79}$/.test(building) ? building : '';
   if (state.buildingId) loadBuildings().then(b => {
     const x = b?.byId.get(state.buildingId);
     state.buildingId = x ? x.id : '';
@@ -267,7 +269,7 @@ function renderLegend() {
   $('legend-body').innerHTML = model?.levels?.length ? rampLegendHTML(model) : `<span class="hint">${esc(L('ไม่มีค่าที่นับได้', 'Nothing counted'))}</span>`;
   // 0.2.0: where the open province has matched buildings, their own 41-sample key (a different count, a different ramp).
   const bm = state.buildings?.model, here = state.level !== 'country' && state.buildings?.byProvince.get(state.province)?.length;
-  if (bm?.levels?.length && here) $('legend-body').insertAdjacentHTML('beforeend', `<div class="legend-block co-building-key"><span class="legend-title">${esc(L('อาคาร · สถานประกอบการที่จด VAT (แห่ง)', 'Buildings · VAT establishments'))}</span>${rampLegendHTML(bm)}</div>`);
+  if (bm?.levels?.length && here) $('legend-body').insertAdjacentHTML('beforeend', `<div class="legend-block co-building-key"><span class="legend-title">${esc(L('อาคารและสถานที่ · สถานประกอบการที่จด VAT (แห่ง)', 'Buildings and places · VAT establishments'))}</span>${rampLegendHTML(bm)}</div>`);
 }
 
 /* ---------- map ---------- */

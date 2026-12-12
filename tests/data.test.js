@@ -75,20 +75,26 @@ test('publication hygiene: no private sheet or Drive link and no credential in t
   }
 });
 
-test('buildings (0.2.0): 37_BUILDING_LINKS drawn whole and honestly — counts, shapes, sources and no link left out silently', () => {
+test('buildings and places (0.3.0): 37_BUILDING_LINKS and 40_BUILDING_LINKS_R2 drawn whole and honestly — counts, shapes, sources, pages and no link left out silently', () => {
   const B = readJSON('data/buildings.json');
   const {meta, names, buildings} = B;
-  assert.equal(meta.links.tab, '37_BUILDING_LINKS');
-  assert.equal(meta.links.rows, 7679);
-  assert.equal(meta.links.venues, 195);
-  // every link row is shown or named as unresolved (its venue is not in the venue demo's file or has no point)
+  assert.deepEqual(Object.fromEntries(Object.entries(meta.links.tabs).map(([k, v]) => [k, v.tab])), {'company-r1': '37_BUILDING_LINKS', 'company-r2': '40_BUILDING_LINKS_R2'});
+  assert.equal(meta.links.tabs['company-r1'].rows, 7679);
+  assert.equal(meta.links.tabs['company-r2'].rows, 4157);
+  assert.equal(meta.links.rows, 7679 + 4157);
+  assert.equal(meta.links.venues, 195 + 170);
+  // every link row is shown or named as unresolved, with the reason (no venue in its demo's file, or no point)
   const shown = sum(buildings.map(b => b.links.length));
   assert.equal(shown, meta.links.rowsShown);
   assert.equal(shown + sum(meta.links.unresolved.map(u => u.rows)), meta.links.rows);
+  for (const u of meta.links.unresolved) assert.ok(u.why && u.dataset && u.rows > 0, `${u.id} says why`);
+  const KINDS = {shopping: 'shoppingcenter', office: 'office', hospital: 'hospital', hotel: 'hotel', estate: 'industrialestate', factory: 'factory', campus: 'university', school: 'school', government: 'governmentoffice'};
+  const SITES = new Set(['estate', 'factory', 'campus', 'school']);
   const ids = new Set();
   for (const b of buildings) {
     assert.ok(!ids.has(b.id), `unique ${b.id}`); ids.add(b.id);
-    assert.ok(/^(SC|VN|OFF)-[\w-]+$/.test(b.id), b.id);
+    assert.ok(b.kind in KINDS, `${b.id} kind ${b.kind}`);
+    assert.equal(b.site, SITES.has(b.kind), `${b.id} a site is an estate, factory, campus or school`);
     assert.equal(b.est, b.links.length, `${b.id} establishments = its links`);
     assert.equal(b.hq + b.br, b.est);
     assert.equal(b.hq, b.links.filter(l => l[1] === '00000').length);
@@ -98,16 +104,22 @@ test('buildings (0.2.0): 37_BUILDING_LINKS drawn whole and honestly — counts, 
     assert.ok(Number.isFinite(b.lat) && Number.isFinite(b.lon) && b.lat > 5 && b.lat < 21 && b.lon > 97 && b.lon < 106, `${b.id} point in Thailand`);
     assert.ok(/^\d{6}$/.test(b.s), `${b.id} subdistrict code`);
     if (b.fp) {
+      assert.ok(!b.site, `${b.id} a site is never one building's shape`);
       assert.ok(['point-in', 'tallest-within-40m', 'largest-within-25m'].includes(b.basis), `${b.id} basis`);
       assert.ok(b.h >= 6 && b.h < 400, `${b.id} height ${b.h}`);
       for (const ring of b.fp) { assert.ok(ring.length >= 4); assert.deepEqual(ring[0], ring[ring.length - 1], `${b.id} closed ring`); }
     } else {
-      assert.equal(b.basis, 'none', `${b.id} a pin says why`);
+      assert.equal(b.basis, b.site ? 'site' : 'none', `${b.id} a pin says why`);
       assert.equal(b.h, null);
     }
-    for (const v of b.venues) assert.ok(!/[฀-๿]/.test(v.nameEn), `${v.id} English name carries no Thai`);
+    for (const v of b.venues) {
+      assert.ok(!/[฀-๿]/.test(v.nameEn), `${v.id} English name carries no Thai`);
+      assert.equal(v.demo, KINDS[v.kind], `${v.id} opens in its own demo`);
+      assert.ok(/^[a-z]+$/.test(v.item) && v.key, `${v.id} address e=${v.item}:${v.key}`);
+    }
   }
   assert.equal(meta.footprints.drawn + meta.footprints.pins, buildings.length);
   assert.equal(meta.footprints.source, 'CityMETER Building V4');
-  for (const ds of ['research.TH.shopping', 'research.TH.office']) assert.ok(/^[0-9a-f]{40}$/.test(meta.venueSources[ds].commit), `${ds} pinned to a commit`);
+  for (const ds of ['research.TH.shopping', 'research.TH.office', 'research.TH.hospital', 'research.TH.hotel', 'research.TH.industrial_estates', 'research.TH.factory', 'research.TH.university', 'research.TH.school', 'research.TH.government_office'])
+    assert.ok(/^[0-9a-f]{40}$/.test(meta.venueSources[ds].commit), `${ds} pinned to a commit`);
 });
