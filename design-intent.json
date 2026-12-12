@@ -1,0 +1,52 @@
+{
+  "artifact": "CityMETER Company — a map (2D, or 3D columns) of VAT-registered juristic persons by province, district and subdistrict: head offices, branches and all establishments from the Revenue Department list of 13 Nov 2026, with DBD monthly registrations and dissolutions 2020–2026 and multi-branch juristic persons by province",
+  "productVersion": "0.1.0",
+  "updatedOn": "2026-12-12",
+  "ldsVersion": "0.9.7",
+  "release": "v0.9.7-owner.1",
+  "revision": "standalone-0.9.7-r1",
+  "colorSetId": "color-srgb-10",
+  "baseDocumentSha256": "d3085cbc0a50195f1cbf0c77b1d77c0d19b84364daf2948eb367348d65432d96",
+  "fontRoles": {
+    "body": "Bai Jamjuree 400/600",
+    "thaiHeadings": "IBM Plex Sans Thai Looped 700",
+    "latinHeadings": "Arvo 700",
+    "dataAndMetrics": "JetBrains Mono 400; tabular numerals",
+    "navigation": "Material Symbols Rounded approved nav-7 subset",
+    "pictograms": "Material Symbols Rounded static FILL0/wght300/GRAD0/opsz24 subset, 92 roles (assets/icons/material-pictogram-300.woff2; scripts/build-pictogram-font.py from source sha256 7e74e365…c97c); test exception to nav-7 as in Commercial District"
+  },
+  "colors": {
+    "applied": "assets/theme.css — the family's tokens (foundation, map roles, dataState noData/zero, series 1–10)",
+    "analytical": "js/scales.js — count (points per area, units per province, people, visitors, vehicles, km), price (GPP, local-government revenue, million baht), density.capita (GPP per person), delta (registered population change, pivot 0 on sample 20); exact 41-sample LUTs, the same HEX on both themes; all 41 samples by rank among the areas being read (the 77 provinces, or the units of the open province)",
+    "categorical": "unit type → series (เทศบาลนคร 8 · เทศบาลเมือง 6 · เทศบาลตำบล 5 · อบต. 3 · รูปแบบพิเศษ 1 · รอตรวจประเภท 9 · แขวง 7); the type word is in every name and label (ทน. ทม. ทต. อบต.)",
+    "states": "no admitted record in this snapshot = EVID-05 no-data hatch, never 0; outside a source's scope = no fill; a unit the sheet has no count for (24) says so in its panel",
+    "parity": "scripts/check-lds-parity.mjs against the LDS base file and the Location Intelligence Profile",
+    "levels": "a level among peers (0–100, mid-rank percentile) takes the LDS count LUT sample round(level×40/100) of 41 — Commercial District exception D-V1d until an LDS release has a scale for a level within a declared group; every level is also printed as a number; the meters show five steps"
+  },
+  "accessibility": [
+    "table equivalent of every map view (รายชื่อทั้งหมด)",
+    "search with arrow keys",
+    "visible focus",
+    "reduced motion respected",
+    "Escape goes up a level",
+    "text labels beside every colour",
+    "Thai names marked lang=th on English pages"
+  ],
+  "firstAha": {
+    "th": "38% ของสำนักงานใหญ่นิติบุคคลที่จด VAT อยู่ในกรุงเทพฯ แต่ตำบลที่มีมากที่สุดคือบางพลีใหญ่ สมุทรปราการ",
+    "en": "38% of the head offices of VAT-registered juristic persons are in Bangkok, yet the subdistrict with the most is Bang Phli Yai, Samut Prakan"
+  },
+  "drilldown": [
+    "country (77 provinces)",
+    "province (its subdistricts)",
+    "district",
+    "subdistrict",
+    "juristic person (n=company:<13 digits>)"
+  ],
+  "colour": "LDS count family, 41 samples by rank among the areas on screen; 3D columns keep the same HEX (opacity 1), height = square root of the count",
+  "validation": [
+    "npm test",
+    "scripts/verify-live.mjs against GitHub Pages and citymeter.pages.dev",
+    "Chrome walk TH/EN, desktop and 393 px"
+  ]
+}

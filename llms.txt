@@ -1,0 +1,7 @@
+# CityMETER · Company
+> VAT-registered juristic persons of Thailand by province, district and subdistrict: head offices, branches and all establishments (Revenue Department list of VAT registrants, file of 13 Nov 2026), DBD monthly registrations and dissolutions (Jan 2020–Nov 2026), and juristic persons with ten or more establishments by province. Only juristic persons registered for VAT; not every company.
+
+- Page: https://montri-th.github.io/company/ (English: ?lang=en)
+- Product statement: PRODUCT_STATEMENT.md
+- Method: DATA_METHOD.md
+- Data: data/index.json (areas), data/frames/<ABBR>.json (subdistrict outlines and top lists), data/series.json (time series), data/companies.json (multi-branch juristic persons)

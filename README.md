@@ -1,0 +1,17 @@
+# CityMETER · Company
+
+VAT-registered juristic persons of Thailand by province, district (อำเภอ/เขต) and subdistrict (ตำบล/แขวง): head offices,
+branches and all establishments from the Revenue Department's list of VAT registrants (file of 13 Nov 2026), the
+Department of Business Development's monthly registrations and dissolutions (Jan 2020–Nov 2026), and the juristic persons
+with ten or more establishments by province. 2D, or 3D columns in the same LDS colours. Thai and English (`?lang=en`).
+
+- Live: https://montri-th.github.io/company/ · https://citymeter.pages.dev/company/
+- Product statement: `PRODUCT_STATEMENT.md` · method: `DATA_METHOD.md` · rules for agents: `AGENTS.md` · handoff: `handoff/`
+- Data build: `scripts/build/README.md` (the research sheet and its exports are never committed)
+
+```
+npm start        # http://127.0.0.1:4173/
+npm test         # shell bytes, release identity, layout guards, data gates
+```
+
+Shared code: `js/shell/` is citymeter-shell (`js/shell/manifest.json`), the same bytes in every CityMETER demo.

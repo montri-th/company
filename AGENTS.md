@@ -1,0 +1,37 @@
+# CityMETER Company — owner preferences
+
+Set 2026-12-12 (release 0.1.0) on the owner request, VERBATIM except the ChatGPT session link, which is not published:
+“ช่วยกำกับ chatsession นี้ [ChatGPT session] เพื่อทำข้อมูลใน dataset google sheet ให้มีความพร้อม มีคุณภาพเพียงพอในการขึ้น demo web CityMETER 3d ครอบคลุมรายนิติบุคคลทั่วประเทศ ทั้ง headquater และสาขา และ timeseries รวมทั้ง Yolk MCP สามารถนำไปใช้ให้บริการได้ แล้วพี่ publish demo web ให้สำเร็จ ใน https://citymeter.pages.dev/” and “พี่สามารถใช้งาน ChatGPT ทำงานแทนเพื่อประหยัด usage ของ claude ได้ตามความเหมาะสม”.
+
+The family rules of CityMETER · Commercial District, Tourist Destination and Administrative Area apply (their `AGENTS.md`
+hold the history of each rule). This file keeps the rules that bind this repository.
+
+## Product
+
+- One question: “นิติบุคคลที่จด VAT มีสำนักงานใหญ่และสาขาอยู่ที่ไหน และเกิดใหม่หรือเลิกไปมากแค่ไหน” (drafted from the request; to be confirmed by the owner).
+- Levels: the country (77 provinces) → a province (its ตำบล/แขวง on the map) → a district (อำเภอ/เขต) → a subdistrict, and a juristic person (`n=company:<13 digits>`). Address: the citymeter-shell grammar (`at=ABBR`, `ABBR/D/<4>`, `ABBR/S/<6>`).
+- The unit is a VAT establishment of the release company-r1 (`DATA_METHOD.md` §1). Every count says “เฉพาะนิติบุคคลที่จด VAT”; never call it every company. DBD's active count is a benchmark across sources and dates, never a match rate.
+- Unassigned rows stay at the level they name (a district-only row counts in its district and province); no khwaeng is guessed.
+- Juristic persons keep their registered Thai names on the English page (`lang="th" translate="no"`).
+
+## Data
+
+- Built from exports of the research sheet “CityMETER Company Thailand — DBD, VAT & Venue Research Master 2026-12-12” (16 shards and the master), release company-r1, frozen on 12 Dec 2026 (ChatGPT was told not to change the shards and tabs 30–37; a change is company-r2 with a change log). `scripts/build/README.md`.
+- Build gate: the recount equals 30_AREA_SUMMARY for every area (0 differences). A rebuild that breaks it is not released.
+- Sheet work is ChatGPT's on Claude's instruction (owner 2026-11-29). Never commit the sheet, its exports, private Drive or Sheet links, or credentials.
+
+## Design (LDS 0.9.7 and the owner's standing rules)
+
+- LDS 0.9.7 `standalone-0.9.7-r1`; `count` family copied exactly in `js/scales.js`; colour scales always use the full 41 samples; the same HEX on both themes; 3D columns keep the colour (opacity 1).
+- Secondary items never cover content; bilingual TH/EN; ไร่ / ตร.กม., never hectares; no decorative bracket or coloured left rail.
+- One provenance line per panel view: dataset · source · date · boundary + “วิธีนับ”.
+- `<meta name="robots" content="noindex, nofollow">`; the panel eyebrow `CITYMETER · LOCATION` follows the registry row (dataset_group Location).
+
+## Shared shell
+
+- `js/shell/` is citymeter-shell (`js/shell/manifest.json`), the same bytes in every CityMETER demo; change it in every repository at once.
+
+## Release and publication
+
+- One cache tag `?v=YYYYMMDD-rN` on every entry and module (`tests/release.test.js`), with `package.json`, `design-intent.json` and `handoff/product-brief.json`.
+- Local renders are not proof of a live release: `npm run verify:live` and a live walk (Thai and English, desktop and 393 px) before calling a release done.

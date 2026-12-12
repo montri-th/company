@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "product-brief",
+  "productId": "citymeter-company",
+  "productVersion": "0.1.0",
+  "releaseTag": "20261212-r1",
+  "updatedOn": "2026-12-12",
+  "liveUrl": "https://montri-th.github.io/company/",
+  "familyUrl": "https://citymeter.pages.dev/company/",
+  "repository": "https://github.com/montri-th/company",
+  "group": {
+    "value": "Location",
+    "basis": "registry R01_DATASETS row research.TH.company (row 47 when read 12 Dec 2026): dataset_group Location, product_dataset_id company"
+  },
+  "question": {
+    "th": "นิติบุคคลที่จด VAT มีสำนักงานใหญ่และสาขาอยู่ที่ไหน และเกิดใหม่หรือเลิกไปมากแค่ไหน",
+    "en": "Where do VAT-registered juristic persons have their head offices and branches, and how many are born or dissolved?"
+  },
+  "levels": [
+    "country",
+    "province",
+    "district",
+    "subdistrict",
+    "juristic person"
+  ],
+  "measures": [
+    "hq",
+    "br",
+    "est",
+    "hqMulti"
+  ],
+  "states": {
+    "zero": "measured zero of the list (the list covers the whole country)",
+    "unassigned": "4,546 rows name a district only (old khwaeng of Bang Bon and Bang Na), 2 rows no district, 1 row no province: kept, counted at the level they name"
+  },
+  "provenance": {
+    "dataset": "research.TH.company (company-r1)",
+    "source": "Revenue Department, list of VAT registrants (data.rd.go.th vat_taxpayeraddress), file of 13 Nov 2026; DBD monthly event files and reports (data.go.th, opendata.dbd.go.th)",
+    "date": "13 Nov 2026 (VAT); Jan 2020–Nov 2026 (DBD monthly)",
+    "boundary": "CityMETER production province, district and subdistrict outlines"
+  },
+  "nonMapReading": "the full list (table) of what the map shows, sorted, every row a link",
+  "languages": [
+    "th",
+    "en"
+  ],
+  "discovery": {
+    "robots": "noindex, nofollow"
+  },
+  "acceptance": [
+    "panel and table equal the sheet tab 30_AREA_SUMMARY for every area (8,441 areas, 0 differences at build)",
+    "no horizontal scroll at 393 px",
+    "English page without untranslated fixed text"
+  ]
+}

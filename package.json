@@ -1,0 +1,19 @@
+{
+  "name": "citymeter-company",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CityMETER · Company — VAT-registered juristic persons by province, district and subdistrict (head offices, branches, all establishments), DBD monthly registrations and dissolutions, and multi-branch juristic persons; 2D or 3D columns, Thai and English",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 4173 --bind 127.0.0.1",
+    "build:data": "cat scripts/build/README.md",
+    "check:lds": "node scripts/check-lds-parity.mjs",
+    "handoff:manifest": "node scripts/build-handoff.mjs",
+    "verify:live": "node scripts/verify-live.mjs",
+    "audit:layout": "node scripts/audit-panel-overflow.mjs"
+  }
+}
