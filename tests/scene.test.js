@@ -66,3 +66,11 @@ test('the scene follows the family: massing, x-ray, join and two-point camera ar
   const styleLoad = app.slice(app.indexOf("map.on('style.load'"), app.indexOf("map.on('load'"));
   assert.match(styleLoad, /installScene\(map\)[\s\S]*state\.loaded = true[\s\S]*refreshScene\(\)/);
 });
+
+test('0.4.2: crowded ramp ticks step aside; a dataset\u2019s own Thai source stays marked Thai on the English page', () => {
+  const app = readText('js/app.js'), panel = readText('js/panel.js'), css = readText('styles.css');
+  assert.match(app, /function spaceTicks\(root\)/);
+  assert.match(app, /spaceTicks\(legend\);/);
+  assert.match(css, /\.ramp-tick\.is-crowded \{ visibility: hidden; \}/);
+  assert.match(panel, /<span lang="th" translate="no">\$\{esc\(x\)\}<\/span>/);
+});
