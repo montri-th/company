@@ -45,3 +45,9 @@ pass it to step 2 as `--reuse`, run step 3 with the same `--probe-date`, and com
 Since 0.4.7 the same build also places 0433554000741/00000 in 380803 (district 3808) on the owner's decision of 2026-12-13
 10:56 (`how` = `r3_owner_moved_2026-12-13` in `vat_coded.tsv`); 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 of the
 companion carry the same move, and the gate compares them again.
+
+## Registered capital (prepared in 0.4.7, not on the page)
+
+`python3 -I <repo>/scripts/build/capital.py --results <crawl>/results.csv --coded <coded VAT table of the release> --ids <crawl>/ids.txt --out build/capital.json`
+(`DATA_METHOD.md` §9; `--self-test` runs the fixture). The page shows capital only when `meta.complete` is true and the
+owner has confirmed the statuses counted as operating.

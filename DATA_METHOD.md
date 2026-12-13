@@ -137,3 +137,16 @@ Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่�
   Next: a pilot of a reusable source on 1,000 juristic persons without a capital and 200 with one (company-r2 tab
   47_CAPITAL_SOURCE_PILOT); a full read only after Claude approves the pilot; the head offices' lead measure on the LDS
   `price` scale once every juristic person has a figure or a stated reason it has none.
+- **Full read** (owner 2026-12-13 14:10, VERBATIM: “ทำตามที่พี่แนะนำ”): a script on the owner's computer reads the DBD Open
+  API for all 761,276 juristic persons (about one a second, 9–11 days; it pauses and stops by itself when DBD keeps
+  answering 429; resumable). Its `results.csv` is not committed.
+- **Loader** (prepared 2026-12-13, release 0.4.7; nothing on the page yet): `scripts/build/capital.py` keeps each juristic
+  person's last final row (HTTP 200, 400, 403 or 404), sums the registered capital of head offices by the head office's
+  province, district and subdistrict, and counts every head office it leaves out by reason: no DBD record, not in DBD's
+  registry (403), not operating (the DBD status, kept by name: ร้าง, เลิก, เสร็จการชำระบัญชี, ล้มละลาย, พิทักษ์ทรัพย์เด็ดขาด …;
+  operating = ยังดำเนินกิจการอยู่, ฟื้นฟู, คืนสู่ทะเบียน — to confirm with the owner before the measure is shown), a QA flag
+  (under 1,000 baht; a partnership above 1,000 million; above ten times the 99.9th percentile of its legal form), or not
+  read yet. `complete` is true only when every juristic person asked for has a final row. Paid-up capital is read but
+  never summed. Dry run on the 1,200 juristic persons of the pilot (Observed fact): 959 counted, 240 not operating (ร้าง
+  187, เสร็จการชำระบัญชี 20, เลิก 17, ล้มละลาย 11, พิทักษ์ทรัพย์เด็ดขาด 5), 1 not in DBD's registry; `--self-test` checks the
+  rules on a fixture.
