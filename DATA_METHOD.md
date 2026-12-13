@@ -47,7 +47,8 @@ label, the panel and the table.
 
 `data/companies.json`: the 1,860 juristic persons with ten or more establishments (the sheet's 34_MULTI_BRANCH), with
 their establishments per province. Top lists in the panel (head offices with the most establishments, juristic persons
-with the most branches in an area) are computed from the same shards.
+with the most branches in an area) are computed from the same shards. Since 0.4.8 every one of the 761,276 can be
+searched and every establishment is listed in its district and subdistrict (§10); the 1,860 keep their national view.
 
 ## 7. Outlines
 
@@ -134,3 +135,67 @@ Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่�
   Next: a pilot of a reusable source on 1,000 juristic persons without a capital and 200 with one (company-r2 tab
   47_CAPITAL_SOURCE_PILOT); a full read only after Claude approves the pilot; the head offices' lead measure on the LDS
   `price` scale once every juristic person has a figure or a stated reason it has none.
+- **Full read** (owner 2026-12-13 14:10, VERBATIM: “ทำตามที่พี่แนะนำ”): a script on the owner's computer reads the DBD Open
+  API for all 761,276 juristic persons (about one a second, 9–11 days; it pauses and stops by itself when DBD keeps
+  answering 429; resumable). Its `results.csv` is not committed. Version 2.1 (13 Dec 2026, before the first run) keeps
+  seven more fields of the same answer: the English name, the business objective (TSIC code) and the head office's
+  address number, building, floor, road and subdistrict code — for English names and search, and for linking head
+  offices to buildings; the loader reads files of either version.
+- **Loader** (prepared 2026-12-13, release 0.4.8; nothing on the page yet): `scripts/build/capital.py` keeps each juristic
+  person's last final row (HTTP 200, 400, 403 or 404), sums the registered capital of head offices by the head office's
+  province, district and subdistrict, and counts every head office it leaves out by reason: no DBD record, not in DBD's
+  registry (403), not operating (the DBD status, kept by name: ร้าง, เลิก, เสร็จการชำระบัญชี, ล้มละลาย, พิทักษ์ทรัพย์เด็ดขาด …;
+  operating = ยังดำเนินกิจการอยู่, ฟื้นฟู, คืนสู่ทะเบียน — to confirm with the owner before the measure is shown), a QA flag
+  (under 1,000 baht; a partnership above 1,000 million; above ten times the 99.9th percentile of its legal form), or not
+  read yet. `complete` is true only when every juristic person asked for has a final row. Paid-up capital is read but
+  never summed. Dry run on the 1,200 juristic persons of the pilot (Observed fact): 959 counted, 240 not operating (ร้าง
+  187, เสร็จการชำระบัญชี 20, เลิก 17, ล้มละลาย 11, พิทักษ์ทรัพย์เด็ดขาด 5), 1 not in DBD's registry; `--self-test` checks the
+  rules on a fixture.
+
+## 10. Every establishment by area, a name search and founding years (0.4.8)
+
+Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามารถแสดง timeseries ตามปีที่จดทะเบียนจัดตั้ง หรือ เลิกกิจการได้ด้วยมั้ย หรือ
+ตามวันเวลาที่จด VAT จดเลิก 2. นิติบุคคลที่ผูกกับ อาคารสำนักงานแล้ว ในเวบ demo = office เราแสดงรายชื่อสถานประกอบการในอาคารนั้นๆ
+ด้วยได้มั้ย 3. ทำไมค้นชื่อบริษัทจึงไม่พบหลายแห่ง 4. ในพื้นที่ที่เล็กที่สุดเช่นตำบล ควรจะแสดง รายชื่อนิติบุคคลในนั้นได้ครบทุกรายชื่อด้วยมั้ย
+ถ้าทำได้ ขอให้ทำเลย”
+
+- **Why the search missed names** (Observed fact): up to 0.4.6 the search box knew the provinces, districts and
+  subdistricts and only the 1,860 juristic persons with ten or more establishments (`data/companies.json`), 0.24 % of
+  the 761,276.
+- **Files** (`scripts/build/lists.py` from the release's coded table, joined row by row to the same 16 shards read again
+  by `scripts/build/extract_extra.py`): `data/lists/a/` — 116 bundles, every establishment of a group of whole districts
+  of one province, at most 20,000 rows (a larger district stands alone: Bang Phli 1103, 24,472): the number and the
+  registered name (legal-form words split off only when the name is exactly prefix + text + suffix), the branch, the
+  area (a subdistrict; the district for the 4,393 district-only rows; the province for 2), the VAT approval date, the RD
+  address's building field (80,119 rows; “-” and blanks mean none), DBD's dissolution month where the sheet has one
+  (19,555 rows) and the place of `data/buildings.json` (11,803). `data/lists/s/` — 76 files, one entry per juristic
+  person (name, legal form, number, head-office area, establishments, and the areas of its branches when it has 2–9),
+  in the order of a name key (NFC, lower case, Thai letters, marks and digits and Latin letters and digits only,
+  legal-form words removed), at most 12,000 entries a file; `meta.json` names the key prefixes of each file.
+  `data/lists/i/` — 6 files, 13-digit number → bundle, by registrar office (digits 2–3), running numbers delta-coded in
+  base 36. 199 files, 164 MB (37 MB gzip). The page reads one bundle for the district or subdistrict it opens and one
+  search file for the name typed, never at start.
+- **Gate** (build, 0 differences): every subdistrict, district (with its district-only rows) and province of the bundles
+  equals `data/index.json` in head offices and branches; 761,276 search entries, each once; every number resolves to a
+  bundle that holds it. `tests/lists.test.js` checks Silom 100402 and Bang Na 1047 again, the routing of every 97th
+  search entry, the order of the keys and a sample of numbers.
+- **Search**: the start of a name, legal-form words aside at either end (บริษัท, บจก, บมจ, ห้างหุ้นส่วนจำกัด, หจก, จำกัด,
+  (มหาชน) …), or the 13 digits; ten hits, most establishments first, with the number of names that start the same; a
+  start shared by too many names asks for more letters. A word inside a name is found by the filter of an area's list
+  (name, building or number), not by the country-wide search. The RD file names juristic persons in Thai only; English
+  names come with the DBD read (§9, version 2.1).
+- **Founding year** (Inference, checked): digits 5–7 of a DBD registration number are the Buddhist-era year of
+  registration (0105537086432 → 2537 → 1994). Against tab 42's 200,293 founding records (2015–2016 and 2022–2026) the
+  rule gives the same year for 200,292. A number of another pattern gives no year: 316 Revenue Department numbers
+  (digits 2–3 “99”, foreign companies acting in Thailand) and 63 others (a legal-form digit other than 2, 3, 5 or 7, or a
+  year outside 2400–2569 BE) — 379 head offices. A company that became a public company counts from its public-company
+  number. The page says “จากเลขทะเบียน” and counts head offices still registered for VAT: survivors, not the number
+  founded each year. DBD's registration date from the read of §9 replaces the rule where it answers.
+- **Series by area**: a district or a subdistrict draws from its own rows the establishments by the year VAT began
+  (head offices and branches, 1992–2026; 1992 includes those registered when VAT began) and its head offices by founding
+  year (1980–2026; earlier and no-year counts in words). The country and the provinces draw founding years from
+  `meta.json` beside the DBD monthly series of §5.
+- **Not available** (Observed fact): the RD file lists the registrants of 13 Nov 2026 only, so it has no VAT
+  deregistration date; DBD's monthly registrations and dissolutions are counted by province (§5). ChatGPT was asked on
+  13 Dec 2026 whether earlier RD files or a list of deregistrations exist and which address level DBD's monthly files
+  carry, before any series of VAT deregistrations or of dissolutions below the province.

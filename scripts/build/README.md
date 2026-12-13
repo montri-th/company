@@ -41,3 +41,22 @@ pass it to step 2 as `--reuse`, run step 3 with the same `--probe-date`, and com
 (152 rows, each in the district it already names), then `aggregate.py` and `index.py` with `RELEASE=company-r2` and
 `AREA_SUMMARY=<note>`; the gate compares `build/agg.json` with 30_AREA_SUMMARY_R2 of the company-r2 companion export
 (0 differences).
+
+## Registered capital (prepared in 0.4.8, not on the page)
+
+`python3 -I <repo>/scripts/build/capital.py --results <crawl>/results.csv --coded <coded VAT table of the release> --ids <crawl>/ids.txt --out build/capital.json`
+(`DATA_METHOD.md` §9; `--self-test` runs the fixture). The page shows capital only when `meta.complete` is true and the
+owner has confirmed the statuses counted as operating. The crawl's `results.csv` has 11 columns (v2) or 18 (v2.1: the
+English name, the TSIC code and the head office's address number, building, floor, road and subdistrict after `note`);
+the loader reads either.
+
+## Area lists, name search and founding years (0.4.8)
+
+`scripts/build/extract_extra.py` reads the 16 shards again for the fields the coded table leaves out (the full
+`vat_registered_on`, `dbd_status`, `dbd_closure_month`, `building_raw`, `tsic_code`, `tsic_section`) → `vat_extra.tsv`,
+then
+
+`python3 -I <repo>/scripts/build/lists.py --coded <coded VAT table of the release> --extra vat_extra.tsv --index <repo>/data/index.json --buildings <repo>/data/buildings.json --companies <repo>/data/companies.json --out <repo>/data/lists`
+
+writes `data/lists/` (`DATA_METHOD.md` §10). Its gate: every subdistrict, district and province of the lists equals
+`data/index.json`; every juristic person is in the search once and has a bundle for its 13-digit number.

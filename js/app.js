@@ -13,7 +13,9 @@ import {THAILAND, MIN_ZOOM, thailandShift} from './bounds.js';
 import {registerDataNames, keepDataNames} from './lang.js';
 import {decodeIndex, decodeCompanies, search, unitValue, valueOf} from './model.js';
 import {MEASURES, DEFAULT_MEASURE, measureOf, nameOf, unitWord, L, isEnglish} from './measures.js';
-import {renderCountry, renderProvince, renderDistrict, renderUnit, renderCompany, renderBuilding, buildingName, tableRows, renderTable, esc, num, provinceName, districtName, unitName} from './panel.js';
+import {renderCountry, renderProvince, renderDistrict, renderUnit, renderCompany, renderBuilding, buildingName, tableRows, renderTable, esc, num, provinceName, districtName, unitName,
+  areaListsBody, listResults, focusCard, areaWhere} from './panel.js';
+import {createListStore, rowsIn, rowOf, listView, areaSeries, queryKey, PAGE} from './lists.js';
 import {rampFor, rampLegendHTML} from './scales.js';
 import {installLayers, setUnitOutlines, paintStates, flag, installAreaLabels, setColumns, setBuildings, quietPins, cssVar, SOURCES, LAYERS, BUILDING_CLOSE, FILL_MAX_ZOOM} from './maplayers.js';
 import {installMassing, outerRings} from './massing.js';
@@ -49,6 +51,9 @@ const state = {
   // 0.4.0 · the open place in 3D, drawn the family's way (Office, Hospital): massing, CityMETER units, join, x-ray, camera
   tileTemplate: '', massing: null, xray: null, buildingUnits: null, join: null, scene: null, sceneSig: '', framed: '', userCamera: false,
   placeReach: null, massingFor: '', massingRead: '', framedFor: '', refits: 0, framedBox: null, legendClose: false,
+  // 0.4.8 · every establishment of an area, the name search, the juristic person opened from them (data/lists)
+  lists: null, listsMeta: null, listMulti: new Set(), area: null, listUI: {key: '', tab: 'hq', filter: '', sort: 'name', shown: PAGE},
+  focusId: '', focus: null,
 };
 
 /* ---------- address ---------- */
@@ -68,6 +73,7 @@ function ownParams() {
   if (state.level === 'district') p.set('district', state.district);
   if (state.level === 'unit') p.set('sub', state.index.units.code[state.unit]);
   if (state.companyId) p.set('company', state.companyId);
+  else if (state.focusId) p.set('company', state.focusId);
   if (state.buildingId) p.set('building', state.buildingId);
   if (state.measure !== DEFAULT_MEASURE) p.set('metric', state.measure);
   if (state.view3d) p.set('view3d', '1'); else if (state.buildingId) p.set('view3d', '0');
@@ -92,9 +98,14 @@ function restore(own) {
   state.view3d = own.get('view3d') === '1' || (Boolean(own.get('building')) && own.get('view3d') !== '0');
   state.tableOpen = own.get('view') === 'table';
   const co = own.get('company');
-  state.companyId = /^\d{13}$/.test(co || '') && state.level === 'country' ? co : '';
+  const coOk = /^\d{13}$/.test(co || '');
+  // ten or more establishments: the national view (data/companies.json); any other juristic person (0.4.8): its card
+  // in the area the address opens, or at the country level
+  state.companyId = coOk && state.level === 'country' ? co : '';
   state.company = null;
-  if (state.companyId) loadCompanies().then(() => { state.company = state.companies?.byId.get(state.companyId) || null; if (!state.company) state.companyId = ''; update(); });
+  state.focusId = coOk && state.level !== 'country' ? co : '';
+  state.focus = null;
+  if (state.companyId) loadCompanies().then(() => { state.company = state.companies?.byId.get(state.companyId) || null; if (!state.company) { state.focusId = state.companyId; state.companyId = ''; } update(); });
   const building = own.get('building');
   // a venue id of any family dataset (SC-…, OFF-…, CMH-…, HOTEL-TAT-…, EST-IEAT-…, factory-reg:…, a uuid): checked against
   // data/buildings.json once it loads, never trusted as markup
@@ -114,7 +125,7 @@ function restore(own) {
 const measure = () => measureOf(state.measure);
 const ctx = () => ({index: state.index, measure: measure(), level: state.level, province: state.province, district: state.district, unit: state.unit,
   company: state.company, series: state.series, frame: state.frames.get(state.province) || null, frameReady: state.frames.has(state.province),
-  buildings: state.buildings, companiesById: state.companies?.byId || null, scene: state.scene});
+  buildings: state.buildings, companiesById: state.companies?.byId || null, scene: state.scene, listsMeta: state.listsMeta});
 /** Every place point [lon, lat] and site point: the massing keeps the CityMETER building that holds one where no OSM
  *  building does (D36). Recomputed when data/buildings.json arrives. */
 function placePoints() {
@@ -142,9 +153,10 @@ function applyTheme() {
 }
 
 /* ---------- levels ---------- */
-function go(level, {province = '', district = '', unit = -1} = {}) {
+function go(level, {province = '', district = '', unit = -1, keepFocus = false} = {}) {
   state.level = level; state.province = province; state.district = district; state.unit = unit; state.page = 0;
   if (level !== 'country') { state.company = null; state.companyId = ''; }
+  if (!keepFocus) { state.focusId = ''; state.focus = null; }
   state.buildingId = '';
   update({fit: true});
   if (level !== 'country') openMobilePanel();
@@ -164,12 +176,136 @@ async function openCompany(id) {
   await loadCompanies();
   const co = state.companies?.byId.get(String(id));
   if (!co) return;
-  state.company = co; state.companyId = co.id; state.buildingId = '';
+  state.company = co; state.companyId = co.id; state.buildingId = ''; state.focusId = ''; state.focus = null;
   state.level = 'country'; state.province = ''; state.district = ''; state.unit = -1; state.page = 0;
   update({fit: true});
   openMobilePanel();
   $('panel-view').scrollTop = 0;
 }
+/* ---------- every establishment of an area and the juristic person opened from the search or a list (0.4.8) ----------
+ * Owner 2026-12-13 21:05, VERBATIM: “… 3. ทำไมค้นชื่อบริษัทจึงไม่พบหลายแห่ง 4. ในพื้นที่ที่เล็กที่สุดเช่นตำบล ควรจะแสดง รายชื่อนิติบุคคล
+ * ในนั้นได้ครบทุกรายชื่อด้วยมั้ย ถ้าทำได้ ขอให้ทำเลย”. A district or a subdistrict reads its bundle (data/lists/a, every
+ * establishment of a group of districts) once; the panel draws the area's series and its list; the reader's tab, filter
+ * and order stay while the panel redraws for other reasons, and reset when the area changes. */
+const areaKey = () => (state.level === 'unit' && state.unit >= 0 ? state.index.units.code[state.unit] : state.level === 'district' ? state.district : '');
+function afterPanel() {
+  if (openBuildingRecord() || state.company) return;
+  fillFocus();
+  fillArea();
+}
+async function fillArea() {
+  const key = areaKey();
+  if (!key || !document.querySelector('#co-area .co-area-body')) return;
+  if (state.listUI.key !== key) state.listUI = {key, tab: 'hq', filter: '', sort: 'name', shown: PAGE};
+  if (state.area?.key === key) { renderAreaBody(); return; }
+  try {
+    const meta = state.listsMeta || await state.lists.loadMeta();
+    const district = key.length === 6 ? key.slice(0, 4) : key;
+    const bi = meta.districtBundle[district];
+    if (bi == null) throw new Error(`No bundle for ${district}`);
+    const bundle = await state.lists.bundle(bi);
+    if (areaKey() !== key) return;
+    const ks = rowsIn(bundle, key.length === 6 ? {unit: key} : {district: key});
+    state.area = {key, bundle, ks, series: areaSeries(bundle, ks)};
+    renderAreaBody();
+  } catch (e) {
+    const box = document.querySelector('#co-area .co-area-body');
+    if (box && areaKey() === key) box.innerHTML = `<p class="hint">${esc(L('โหลดรายชื่อไม่สำเร็จ ข้อมูลพื้นที่ยังใช้ได้', 'The list did not load; the area still works'))}</p>`;
+    partial('data/lists'); console.warn('Area list', key, e);
+  }
+}
+function areaView() {
+  const a = state.area;
+  a.view = listView(a.bundle, a.ks, state.listUI);
+  return a.view;
+}
+function renderAreaBody({focus = ''} = {}) {
+  const box = document.querySelector('#co-area .co-area-body');
+  if (!box || !state.area || state.area.key !== areaKey()) return;
+  box.innerHTML = areaListsBody(ctx(), {series: state.area.series, view: areaView(), ui: {...state.listUI, focusId: state.focusId}, district: state.area.key.length === 4});
+  if (focus) box.querySelector(focus)?.focus();
+}
+function renderAreaResults() {
+  const box = document.querySelector('#co-area .co-list-results');
+  if (!box || !state.area) return;
+  const prev = state.area.view?.rows.length || 0;
+  const view = state.listUI.shown > PAGE && state.area.view ? state.area.view : areaView();
+  box.innerHTML = listResults(ctx(), view, {...state.listUI, focusId: state.focusId}, state.area.key.length === 4);
+  // after “show more”, the first new row takes the focus so a keyboard reader carries on where the list grew
+  if (state.listUI.shown > PAGE && prev) box.querySelectorAll('.co-row-btn')[state.listUI.shown - PAGE]?.focus();
+}
+let filterTimer = 0;
+function wireAreaList() {
+  const view = $('panel-view');
+  view.addEventListener('input', e => {
+    if (e.target.id !== 'co-list-filter') return;
+    clearTimeout(filterTimer);
+    const value = e.target.value;
+    filterTimer = setTimeout(() => { state.listUI = {...state.listUI, filter: value, shown: PAGE}; renderAreaResults(); }, 140);
+  });
+  view.addEventListener('change', e => {
+    if (e.target.id !== 'co-list-sort') return;
+    state.listUI = {...state.listUI, sort: e.target.value, shown: PAGE};
+    renderAreaResults();
+  });
+}
+/** The juristic person's card, at the top of the panel under its heading. */
+async function fillFocus() {
+  const id = state.focusId;
+  const view = $('panel-view');
+  if (!id) return;
+  let box = view.querySelector('#co-focus');
+  if (!box) {
+    const head = view.querySelector('.li-head');
+    (head || view).insertAdjacentHTML(head ? 'afterend' : 'afterbegin', '<div id="co-focus"></div>');
+    box = view.querySelector('#co-focus');
+  }
+  if (state.focus?.id === id) { box.innerHTML = state.focus.ent ? focusCard(ctx(), state.focus.ent, state.focus.hq) : notFound(id); return; }
+  box.innerHTML = focusCard(ctx(), null, null);
+  try {
+    const ent = await state.lists.byNumber(id);
+    let hq = null;
+    if (ent && !ent.noHQ) {
+      const b = await state.lists.bundleFor(ent.area);
+      const k = b ? b.rows.findIndex(r => r[1] === 0 && b.jp[r[0]][0] === id) : -1;
+      if (k >= 0) hq = rowOf(b, k);
+    }
+    if (state.focusId !== id) return;
+    state.focus = {id, ent, hq};
+    const now = $('panel-view').querySelector('#co-focus');
+    if (now) now.innerHTML = ent ? focusCard(ctx(), ent, hq) : notFound(id);
+  } catch (e) {
+    const now = $('panel-view').querySelector('#co-focus');
+    if (now && state.focusId === id) now.innerHTML = `<p class="hint">${esc(L('โหลดนิติบุคคลไม่สำเร็จ', 'The juristic person did not load'))}</p>`;
+    partial('data/lists'); console.warn('Juristic person', id, e);
+  }
+}
+const notFound = id => `<section class="section co-focus"><p class="hint">${esc(L(`ไม่พบเลข ${id} ในรายชื่อผู้จด VAT ไฟล์ 13 พ.ย. 2569`, `${id} is not on the VAT list of 13 Nov 2026`))}</p><p><button type="button" class="btn quiet" data-action="close-focus">${esc(L('ปิด', 'Close'))}</button></p></section>`;
+/** A search hit: ten or more establishments open the national view; any other juristic person opens its head-office area with its card. */
+async function openEntity(id, area) {
+  if (!/^\d{13}$/.test(id || '')) return;
+  try { await state.lists.loadMeta(); } catch {}
+  if (state.listMulti.has(id)) { openCompany(id); return; }
+  const a = String(area || '');
+  state.focusId = id; state.focus = null; state.buildingId = '';
+  const ix = state.index;
+  if (a.length === 6 && ix.byCode.has(a)) { const i = ix.byCode.get(a); go('unit', {province: ix.units.p[i], district: ix.units.d[i], unit: i, keepFocus: true}); }
+  else if (a.length === 4 && ix.districtByCode.has(a)) { const d = ix.districtByCode.get(a); go('district', {province: d.p, district: a, keepFocus: true}); }
+  else { const p = ix.provinceByCode.get(a.padStart(2, '0')); if (p) go('province', {province: p.id, keepFocus: true}); else go('country', {keepFocus: true}); }
+  $('panel-view').scrollTop = 0;
+}
+/** A name pressed in an area list: its card in place (the national view when it has ten or more establishments). */
+function focusEntity(id) {
+  if (state.listMulti.has(id)) { openCompany(id); return; }
+  state.focusId = id; state.focus = null;
+  save();
+  const old = $('panel-view').querySelector('#co-focus');
+  if (old) old.remove();
+  fillFocus();
+  for (const li of document.querySelectorAll('#co-area .co-row')) li.classList.toggle('is-focus', li.querySelector('[data-id]')?.dataset.id === id);
+  $('panel-view').querySelector('#co-focus')?.scrollIntoView?.({block: 'start', behavior: reduced() ? 'auto' : 'smooth'});
+}
+
 function setMeasure(key) {
   if (!MEASURES.some(x => x.key === key)) return;
   state.measure = key; state.page = 0;
@@ -188,6 +324,7 @@ function update({fit = false, fromHistory = false} = {}) {
     : state.level === 'unit' ? renderUnit(c, state.unit)
     : state.level === 'district' ? renderDistrict(c, state.district)
     : state.level === 'province' ? renderProvince(c, state.province) : renderCountry(c);
+  afterPanel();
   $('measure').value = state.measure;
   $('measure').disabled = Boolean(state.company);
   renderTablePanel();
@@ -535,7 +672,7 @@ async function ensureFrame(code) {
     state.framesLoading.delete(code);
     if (state.province === code) {
       paintMap({fit: false});
-      if ((state.level === 'unit' || state.level === 'district') && !state.company && !openBuildingRecord()) $('panel-view').innerHTML = state.level === 'unit' ? renderUnit(ctx(), state.unit) : renderDistrict(ctx(), state.district);
+      if ((state.level === 'unit' || state.level === 'district') && !state.company && !openBuildingRecord()) { $('panel-view').innerHTML = state.level === 'unit' ? renderUnit(ctx(), state.unit) : renderDistrict(ctx(), state.district); afterPanel(); }
     }
     return json;
   }).catch(e => { state.framesLoading.delete(code); partial('frames'); console.warn('Outlines unavailable', code, e); });
@@ -947,6 +1084,11 @@ function onAction(e) {
     case 'crumb-area': openDistrict(state.district); break;
     case 'crumb-network': break;
     case 'crumb-expand': b.closest('.crumbs')?.classList.add('is-expanded'); break;
+    case 'open-entity': openEntity(id, b.dataset.area); break;
+    case 'focus-entity': focusEntity(id); break;
+    case 'close-focus': state.focusId = ''; state.focus = null; update(); break;
+    case 'list-tab': state.listUI = {...state.listUI, tab: id, shown: PAGE}; renderAreaBody({focus: `[data-action="list-tab"][data-id="${id}"]`}); break;
+    case 'list-more': state.listUI = {...state.listUI, shown: state.listUI.shown + PAGE}; renderAreaResults(); break;
     default: break;
   }
 }
@@ -959,23 +1101,53 @@ function wireSearch() {
   const input = $('search'), list = $('search-results');
   const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); };
   const kindWord = {P: L('จังหวัด', 'Province'), D: L('อำเภอ/เขต', 'District'), S: L('ตำบล/แขวง', 'Subdistrict'), C: L('นิติบุคคล', 'Juristic person')};
+  let k = 0;
+  const hitHTML = h => {
+    const ix = state.index;
+    let label = '', sub = '', act = '', id = h.id, lang = '';
+    if (h.kind === 'P') { label = provinceName(ix.provinceById.get(h.id)); act = 'open-province'; }
+    else if (h.kind === 'D') { const d = ix.districtByCode.get(h.id); label = districtName(d, {word: true}); sub = provinceName(ix.provinceById.get(d.p)); act = 'open-district'; lang = EN && !d.en ? 'th' : ''; }
+    else if (h.kind === 'S') { label = unitName(ix, h.id, {word: true}); const d = ix.districtByCode.get(ix.units.d[h.id]); sub = `${districtName(d)} · ${provinceName(ix.provinceById.get(ix.units.p[h.id]))}`; act = 'open-unit'; lang = EN && !ix.units.en[h.id] ? 'th' : ''; }
+    else { const c = state.companies.byId.get(h.id); label = c.n; sub = `${num(c.est)} ${L('สถานประกอบการ', 'establishments')}`; act = 'open-company'; lang = 'th'; }
+    return `<li role="option" id="hit-${k++}"><button type="button" data-action="${act}" data-id="${esc(id)}"><span${lang ? ` lang="${lang}" translate="no"` : ''}>${esc(label)}</span><span class="hint">${esc(kindWord[h.kind])}${sub ? ` · ${esc(sub)}` : ''}</span></button></li>`;
+  };
+  // 0.4.8: any of the 761,276 juristic persons by the start of its name or its 13 digits (data/lists/s and i)
+  const entityHTML = e => {
+    const where = areaWhere(state.index, e.area);
+    const est = e.est === 1 ? L('1 สถานประกอบการ', '1 establishment') : `${num(e.est)} ${L('สถานประกอบการ', 'establishments')}`;
+    return `<li role="option" id="hit-${k++}"><button type="button" data-action="open-entity" data-id="${esc(e.id)}" data-area="${esc(e.area)}"><span lang="th" translate="no">${esc(e.name)}</span><span class="hint">${esc(kindWord.C)} · ${esc(est)}${where ? ` · ${e.noHQ ? esc(L('แห่งแรกที่', 'first at')) + ' ' : ''}<span${EN ? ' lang="th" translate="no"' : ''}>${esc(where)}</span>` : ''}</span></button></li>`;
+  };
+  let token = 0, timer = 0;
   const run = () => {
     const q = input.value;
+    clearTimeout(timer);
     if (!q.trim()) { close(); return; }
-    const ix = state.index;
-    const hits = search(ix, q, {companies: state.companies?.list, limit: 14});
-    list.innerHTML = hits.length ? hits.map((h, k) => {
-      let label = '', sub = '', act = '', id = h.id, lang = '';
-      if (h.kind === 'P') { label = provinceName(ix.provinceById.get(h.id)); act = 'open-province'; }
-      else if (h.kind === 'D') { const d = ix.districtByCode.get(h.id); label = districtName(d, {word: true}); sub = provinceName(ix.provinceById.get(d.p)); act = 'open-district'; lang = EN && !d.en ? 'th' : ''; }
-      else if (h.kind === 'S') { label = unitName(ix, h.id, {word: true}); const d = ix.districtByCode.get(ix.units.d[h.id]); sub = `${districtName(d)} · ${provinceName(ix.provinceById.get(ix.units.p[h.id]))}`; act = 'open-unit'; lang = EN && !ix.units.en[h.id] ? 'th' : ''; }
-      else { const c = state.companies.byId.get(h.id); label = c.n; sub = `${num(c.est)} ${L('สถานประกอบการ', 'establishments')}`; act = 'open-company'; lang = 'th'; }
-      return `<li role="option" id="hit-${k}"><button type="button" data-action="${act}" data-id="${esc(id)}"><span${lang ? ` lang="${lang}" translate="no"` : ''}>${esc(label)}</span><span class="hint">${esc(kindWord[h.kind])}${sub ? ` · ${esc(sub)}` : ''}</span></button></li>`;
-    }).join('') : `<li class="hint">${esc(L('ไม่พบชื่อนี้', 'No match'))}</li>`;
+    const hits = search(state.index, q, {companies: state.companies?.list, limit: 8});
+    k = 0;
+    const sync = hits.map(hitHTML).join('');
+    const digits = q.replace(/[\s-]/g, '');
+    const wantNames = Boolean(state.lists) && (queryKey(q).length >= 2 || /^\d{13}$/.test(digits));
+    const my = ++token;
+    list.innerHTML = sync + (wantNames ? `<li class="hint">${esc(L('กำลังค้นรายชื่อนิติบุคคล…', 'Searching the juristic persons…'))}</li>` : sync ? '' : `<li class="hint">${esc(L('ไม่พบชื่อนี้ · พิมพ์ชื่อนิติบุคคลอย่างน้อย 2 ตัวอักษร', 'No match · type at least 2 letters of a name'))}</li>`);
     list.hidden = false;
     input.setAttribute('aria-expanded', 'true');
+    if (!wantNames) return;
+    timer = setTimeout(() => state.lists.search(q, {limit: 10}).then(res => {
+      if (my !== token) return;
+      const seen = new Set(hits.filter(h => h.kind === 'C').map(h => h.id));
+      const extra = res.hits.filter(e => !seen.has(e.id)).map(entityHTML).join('');
+      let tail = '';
+      if (res.short) tail = L('ชื่อขึ้นต้นแบบนี้มีมาก พิมพ์ต่ออีกนิดเพื่อค้นนิติบุคคล', 'Many names start like this; type a little more to search the juristic persons');
+      else if (!extra && !sync) tail = L('ไม่พบชื่อนี้ในรายชื่อผู้จด VAT', 'No juristic person of the VAT list starts with this name');
+      else if (res.total > 10) tail = L(`พบ ${num(res.total)} รายชื่อที่ขึ้นต้นแบบนี้ แสดง 10 รายที่มีสถานประกอบการมากที่สุด พิมพ์ต่อเพื่อให้แคบลง`, `${num(res.total)} names start like this; the 10 with the most establishments are shown — type more to narrow`);
+      list.innerHTML = sync + extra + (tail ? `<li class="hint">${esc(tail)}</li>` : '');
+    }).catch(e => {
+      if (my !== token) return;
+      list.innerHTML = sync + `<li class="hint">${esc(L('ค้นรายชื่อนิติบุคคลไม่สำเร็จ ลองอีกครั้ง', 'The juristic persons could not be searched; try again'))}</li>`;
+      console.warn('Name search', e);
+    }), 160);
   };
-  input.addEventListener('focus', () => loadCompanies().then(() => { if (input.value.trim()) run(); }), {once: true});
+  input.addEventListener('focus', () => { state.lists?.loadMeta().catch(() => {}); loadCompanies().then(() => { if (input.value.trim()) run(); }); }, {once: true});
   input.addEventListener('input', run);
   input.addEventListener('keydown', e => {
     if (e.key === 'Escape') { close(); return; }
@@ -1009,9 +1181,11 @@ function wireEvents() {
   $('mobile-panel').onclick = () => ($('panel').classList.contains('is-open') ? closeMobilePanel() : openMobilePanel());
   $('close-mobile-panel').onclick = closeMobilePanel;
   wireSearch();
+  wireAreaList();
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if ($('theme').value === 'auto') applyTheme(); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || $('usage-help').open || e.target.closest('input, select, textarea')) return;
+    if (state.focusId) { state.focusId = ''; state.focus = null; update(); return; }
     if (state.company) openCountry();
     else if (state.level === 'unit') openDistrict(state.district);
     else if (state.level === 'district') openProvince(state.province);
@@ -1029,6 +1203,11 @@ async function init() {
     ]);
     state.index = decodeIndex(indexJSON);
     state.series = seriesJSON;
+    state.lists = createListStore({fetchJSON, version: RELEASE});
+    state.lists.loadMeta().then(m => {
+      state.listsMeta = m; state.listMulti = new Set(m.multi || []);
+      if (!state.company && !openBuildingRecord() && (state.level === 'country' || state.level === 'province')) update();
+    }).catch(e => { partial('data/lists'); console.warn('Lists', e); });
     state.provincesGeo = provincesJSON;
     registerDataNames(state.index);
     restore(nav.read());

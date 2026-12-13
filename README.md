@@ -13,6 +13,7 @@ Thai and English (`?lang=en`).
 - 0.3.0: 341 buildings and places with 40_BUILDING_LINKS_R2 (hospitals, hotels, industrial estates, factories, universities, schools, a government office); registered capital tried and held (`DATA_METHOD.md` §9)
 - 0.4.0: places drawn as the Office and Hospital demos draw a venue — the family's 3D buildings, the place in the active-layer colour, research sites as their buildings, industrial estates and campuses as the buildings inside their outline; 342 places
 - 0.4.3: OpenStreetMap buildings first (parts and podiums included), CityMETER Building V4 only where OpenStreetMap has none — the Shopping Center demo's rule
+- 0.4.8: every VAT establishment listed in its district and subdistrict, a search over all 761,276 juristic persons by name or 13-digit number, and head offices by founding year (`data/lists/`)
 
 ```
 npm start        # http://127.0.0.1:4173/

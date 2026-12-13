@@ -9,6 +9,7 @@ import {esc, num, pct, compact, tg} from './format.js';
 import {L, isEnglish, MEASURES, FORMS, PROVENANCE, SCOPE_NOTE, nameOf, unitWord} from './measures.js';
 import {rankOf, levelOf, areaKm2, valueOf, unitValue} from './model.js';
 import {birthsDeaths, stackedYears, barList, partsBar, monthLabel, yearLabel} from './charts.js';
+import {dateParts, formIndex} from './lists.js';
 
 export {esc, num};
 const EN = isEnglish();
@@ -124,6 +125,7 @@ export function renderCountry(c) {
   parts.push(scope());
   parts.push(benchmark(c.series, 'TH', N.entities));
   parts.push(seriesBlocks(c.series, ''));
+  parts.push(foundedBlock(c.listsMeta?.founded, null));
   const ranked = [...index.provinces].sort((a, b) => valueOf(m.key, b) - valueOf(m.key, a)).slice(0, 10);
   parts.push(section(L(`10 จังหวัดที่มี${m.th}มากที่สุด`, `Top 10 provinces by ${m.en.toLowerCase()}`),
     barList(ranked.map(p => ({id: p.id, name: provinceName(p), value: valueOf(m.key, p), action: 'open-province'})), {unit: unitWord(m)})));
@@ -171,6 +173,8 @@ export function renderProvince(c, id) {
     barList(ds.slice(0, 8).map(d => ({id: d.code, name: districtName(d), lang: EN && !d.en ? 'th' : '', value: valueOf(m.key, d), action: 'open-district'})), {unit: unitWord(m)}),
     ds.length > 8 ? esc(L(`ทั้งหมด ${num(ds.length)} ${id === 'BKK' ? 'เขต' : 'อำเภอ'} ดูได้ในรายชื่อทั้งหมด`, `All ${num(ds.length)} districts are in the full list`)) : ''));
   parts.push(seriesBlocks(c.series, id));
+  parts.push(foundedBlock(c.listsMeta?.founded, id));
+  parts.push(`<p class="hint">${esc(L(`รายชื่อนิติบุคคลทุกรายอยู่ในหน้า${id === 'BKK' ? 'เขตและแขวง' : 'อำเภอและตำบล'} · เลือก${id === 'BKK' ? 'เขต' : 'อำเภอ'}ด้านล่างหรือค้นชื่อ`, 'Every juristic person is listed in the district and subdistrict views · choose a district below or search a name'))}</p>`);
   parts.push(buildingsSection(c.buildings?.byProvince.get(id)));
   parts.push(section(L('สำนักงานใหญ่ในจังหวัดที่มีสถานประกอบการมากที่สุด', 'Head offices here with the most establishments'), companiesList(p.topHQ)));
   parts.push(section(L('นิติบุคคลที่มีสาขาในจังหวัดมากที่สุด', 'Juristic persons with the most branches here'), companiesList(p.topBr, {unitTh: 'สาขา', unitEn: 'branches'})));
@@ -213,6 +217,7 @@ export function renderDistrict(c, code) {
     parts.push(section(L('สำนักงานใหญ่ที่มีสถานประกอบการมากที่สุด', 'Head offices here with the most establishments'), companiesList(top.hq)));
     parts.push(section(L('นิติบุคคลที่มีสาขาที่นี่มากที่สุด', 'Juristic persons with the most branches here'), companiesList(top.br, {unitTh: 'สาขา', unitEn: 'branches'})));
   }
+  parts.push(areaListsShell());
   parts.push(provenance());
   return parts.join('');
 }
@@ -258,6 +263,7 @@ export function renderUnit(c, i) {
     parts.push(section(L('นิติบุคคลที่มีสาขาที่นี่มากที่สุด', 'Juristic persons with the most branches here'), companiesList(top.br, {unitTh: 'สาขา', unitEn: 'branches'})));
   } else if (!c.frameReady) parts.push(`<p class="hint">${esc(L('กำลังโหลดรายชื่อนิติบุคคล…', 'Loading the juristic persons…'))}</p>`);
   parts.push(section(L('สำนักงานใหญ่ตามรูปแบบนิติบุคคล', 'Head offices by legal form'), formsBlock(u.forms[i])));
+  parts.push(areaListsShell());
   parts.push(provenance());
   return parts.join('');
 }
@@ -372,6 +378,123 @@ export function renderBuilding(c, b) {
   parts.push(`<p><button type="button" class="btn quiet" data-action="close-building">${esc(place ? L('ปิดสถานที่นี้', 'Close this place') : L('ปิดอาคารนี้', 'Close this building'))}</button></p>`);
   parts.push(buildingProvenance());
   return parts.join('');
+}
+
+/* ---------- every establishment of an area, the search's juristic person, founding years (0.4.8, data/lists) ---------- */
+const FOUNDED_NOTE = () => L('ปีจากเลขทะเบียนนิติบุคคล 13 หลัก: หลักที่ 5–7 คือปี พ.ศ. ที่จดทะเบียน (ตรงกับวันจดตั้งของกรมพัฒนาธุรกิจการค้า 200,292 จาก 200,293 รายที่ตรวจได้) · นับเฉพาะที่ยังจด VAT ณ ไฟล์ 13 พ.ย. 2569 จึงไม่ใช่จำนวนที่ตั้งใหม่ในแต่ละปี · บริษัทที่แปรสภาพเป็นมหาชนนับปีที่ได้เลขใหม่',
+  'Year from the 13-digit registration number: digits 5–7 are the Buddhist-era year of registration (equal to the Department of Business Development’s founding date for 200,292 of the 200,293 it could be checked against) · only those still registered for VAT in the file of 13 Nov 2026, so not the number founded each year · a company that became a public company counts from its new number');
+export const vatDay = n => { const p = dateParts(n); if (!p) return ''; return EN ? new Date(Date.UTC(p.y, p.m - 1, p.d)).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}) : `${p.d} ${TH_MONTHS[p.m - 1]} ${p.y + 543}`; };
+const closedMonth = ym => monthLabel(`${Math.floor(ym / 100)}-${String(ym % 100).padStart(2, '0')}`);
+
+/** Head offices by founding year (national or a province: data/lists/meta.json `founded`). */
+export function foundedBlock(founded, key) {
+  const rec = key ? founded?.byProvince?.[key] : founded?.national;
+  if (!rec || !founded.years?.length) return '';
+  const years = founded.years;
+  const chart = stackedYears({years, a: rec.hq, aLabel: L('สำนักงานใหญ่', 'head offices'),
+    aria: L(`สำนักงานใหญ่ที่ยังจด VAT ตามปีที่จดทะเบียนจัดตั้ง ${yearLabel(years[0])}–${yearLabel(years[years.length - 1])}`, `Head offices still registered for VAT by the year they were founded, ${years[0]}–${years[years.length - 1]}`)});
+  const extra = [rec.before ? L(`ก่อน ${yearLabel(years[0])}: ${num(rec.before)} แห่ง`, `before ${years[0]}: ${num(rec.before)}`) : '', rec.unknown ? L(`เลขแบบอื่นที่อ่านปีไม่ได้ (เช่น เลขของกรมสรรพากรสำหรับบริษัทต่างประเทศ): ${num(rec.unknown)} แห่ง`, `a number of another pattern, no year (such as a Revenue Department number of a foreign company): ${num(rec.unknown)}`) : ''].filter(Boolean).join(' · ');
+  return section(L('สำนักงานใหญ่ตามปีที่จดทะเบียนจัดตั้ง', 'Head offices by the year they were founded'),
+    `<div class="co-legend"><span><i class="ts-a-key"></i>${esc(L('สำนักงานใหญ่ที่ยังจด VAT', 'Head offices still registered for VAT'))}</span></div>${chart}${extra ? `<p class="co-figures">${esc(extra)}</p>` : ''}`,
+    esc(FOUNDED_NOTE()));
+}
+
+/** The place in the panel where the area's list arrives (js/app.js fills `.co-area-body` once its bundle is in). */
+export function areaListsShell() {
+  return `<section class="section co-area" id="co-area"><div class="section-heading"><h3>${esc(L('รายชื่อนิติบุคคลทั้งหมดในพื้นที่นี้', 'Every juristic person in this area'))}</h3></div><div class="co-area-body" aria-live="polite"><p class="hint">${esc(L('กำลังโหลดรายชื่อ…', 'Loading the list…'))}</p></div></section>`;
+}
+
+/** “ตำบล X · อำเภอ Y · จังหวัด Z” of an area code (6, 4 or 2 digits). */
+export function areaWhere(index, code) {
+  const s = String(Math.abs(code));
+  if (s.length === 6) {
+    const i = index.byCode.get(s);
+    if (i == null) return '';
+    return [unitName(index, i, {word: true}), districtName(index.districtByCode.get(index.units.d[i]), {word: true}), provinceName(index.provinceById.get(index.units.p[i]))].filter(Boolean).join(' · ');
+  }
+  if (s.length === 4) { const d = index.districtByCode.get(s); return d ? `${districtName(d, {word: true})} · ${provinceName(index.provinceById.get(d.p))}` : ''; }
+  const p = index.provinceByCode.get(s.padStart(2, '0')) || index.provinceByCode.get(s);
+  return p ? provinceName(p) : '';
+}
+const areaAction = (index, code) => {
+  const s = String(Math.abs(code));
+  if (s.length === 6 && index.byCode.has(s)) return ['open-unit', index.byCode.get(s)];
+  if (s.length === 4 && index.districtByCode.has(s)) return ['open-district', s];
+  const p = index.provinceByCode.get(s.padStart(2, '0')) || index.provinceByCode.get(s);
+  return p ? ['open-province', p.id] : null;
+};
+
+/** One row of an area list: the name, head office or branch, founding year, VAT date, the RD building, DBD's dissolution. */
+function listRow(c, r, {showArea = false, focusId = ''} = {}) {
+  const what = r.br === 0 ? L('สำนักงานใหญ่', 'Head office') : L(`สาขา ${String(r.br).padStart(5, '0')}`, `Branch ${String(r.br).padStart(5, '0')}`);
+  const parts = [esc(what)];
+  if (r.founded) parts.push(esc(L(`จดตั้ง ${r.founded + 543}`, `founded ${r.founded}`)));
+  if (r.vat) parts.push(esc(L(`จด VAT ${vatDay(r.vat)}`, `VAT from ${vatDay(r.vat)}`)));
+  if (showArea) { const s = String(r.area); parts.push(s.length === 6 ? `<span${EN ? KEEP_TH : ''}>${esc(unitName(c.index, c.index.byCode.get(s), {word: true}))}</span>` : esc(L(`ไม่ทราบ${s.startsWith('10') ? 'แขวง' : 'ตำบล'}`, 'subdistrict not named'))); }
+  if (r.building) parts.push(`<span${KEEP_TH}>${esc(r.building)}</span>`);
+  const badge = r.closed ? ` <span class="co-badge">${esc(L(`กรมพัฒนาธุรกิจการค้าบันทึกจดเลิก ${closedMonth(r.closed)}`, `DBD recorded a dissolution, ${closedMonth(r.closed)}`))}</span>` : '';
+  return `<li class="co-row${r.id === focusId ? ' is-focus' : ''}"><button type="button" class="co-row-btn" data-action="focus-entity" data-id="${esc(r.id)}"><span class="co-row-name"${KEEP_TH}>${esc(r.name)}</span><span class="co-row-meta">${parts.join(' · ')}${badge}</span></button></li>`;
+}
+export function listRows(c, rows, opts) { return rows.map(r => listRow(c, r, opts)).join(''); }
+
+/** The area's series, tabs, filter, order and the first rows (model: js/app.js#areaModel). */
+export function areaListsBody(c, m) {
+  const {series: s, view, ui, district} = m;
+  const parts = [];
+  parts.push(`<div class="co-area-series"><h4 class="co-area-h">${esc(L('สำนักงานใหญ่และสาขาตามปีที่เริ่มจด VAT', 'Head offices and branches by the year VAT began'))}</h4>
+<div class="co-legend"><span><i class="ts-a-key"></i>${esc(L('สำนักงานใหญ่', 'Head offices'))}</span><span><i class="ts-b-key"></i>${esc(L('สาขา', 'Branches'))}</span></div>${stackedYears({years: s.vatYears, a: s.hq, b: s.br, aLabel: L('สำนักงานใหญ่', 'head offices'), bLabel: L('สาขา', 'branches')})}
+<p class="hint">${esc(L('วันที่กรมสรรพากรอนุมัติการจด VAT ของแต่ละแห่งที่ยังอยู่ในรายชื่อ ไฟล์ 13 พ.ย. 2569 (ปี 2535 รวมที่จดตั้งแต่เริ่มใช้ VAT) · ไม่มีวันจดเลิก VAT ในไฟล์นี้', 'The day the Revenue Department approved each VAT registration still on the list, file of 13 Nov 2026 (1992 includes those registered when VAT began) · this file has no VAT deregistration dates'))}</p>
+<h4 class="co-area-h">${esc(L('สำนักงานใหญ่ตามปีที่จดทะเบียนจัดตั้ง', 'Head offices by the year they were founded'))}</h4>
+${stackedYears({years: s.foundedYears, a: s.founded, aLabel: L('สำนักงานใหญ่', 'head offices'), aria: L('สำนักงานใหญ่ในพื้นที่นี้ตามปีที่จดทะเบียนจัดตั้ง', 'Head offices here by the year they were founded')})}
+<p class="hint">${esc([s.before ? L(`ก่อน 2523: ${num(s.before)} แห่ง`, `before 1980: ${num(s.before)}`) : '', s.unknown ? L(`อ่านปีจากเลขไม่ได้: ${num(s.unknown)} แห่ง`, `no year in the number: ${num(s.unknown)}`) : '', L('ปีจากหลักที่ 5–7 ของเลขทะเบียน · นับเฉพาะที่ยังจด VAT จึงไม่ใช่จำนวนที่ตั้งใหม่ในแต่ละปี', 'year from digits 5–7 of the registration number · only those still registered for VAT, so not the number founded each year')].filter(Boolean).join(' · '))}</p></div>`);
+  const tab = (key, label, n) => `<button type="button" class="co-tab" data-action="list-tab" data-id="${key}" aria-pressed="${ui.tab === key}">${esc(label)} <span class="data-number">${esc(num(n))}</span></button>`;
+  const tabs = [tab('hq', L('สำนักงานใหญ่', 'Head offices'), view.counts.hq), tab('br', L('สาขา', 'Branches'), view.counts.br), tab('all', L('ทั้งหมด', 'All'), view.counts.all)];
+  if (view.counts.closed) tabs.push(tab('closed', L('จดเลิกกับกรมพัฒนาธุรกิจการค้าแล้ว', 'Dissolved at DBD'), view.counts.closed));
+  parts.push(`<div class="co-list"><div class="co-tabs" role="group" aria-label="${esc(L('เลือกกลุ่มรายชื่อ', 'Choose the list'))}">${tabs.join('')}</div>
+<div class="co-list-tools"><label class="co-list-filter"><span class="sr-only">${esc(L('กรองรายชื่อในพื้นที่นี้', 'Filter the list of this area'))}</span><input type="search" id="co-list-filter" autocomplete="off" placeholder="${esc(L('กรองชื่อ อาคาร หรือเลข 13 หลัก', 'Filter by name, building or number'))}" value="${esc(ui.filter)}"></label>
+<label class="co-list-sort"><span class="sr-only">${esc(L('เรียงรายชื่อ', 'Order'))}</span><select id="co-list-sort">${[['name', L('ชื่อ ก–ฮ', 'Name')], ['founded', L('จดตั้งล่าสุด', 'Newest founded')], ['vat', L('จด VAT ล่าสุด', 'Newest VAT')]].map(([v, t]) => `<option value="${v}"${ui.sort === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
+<div class="co-list-results">${listResults(c, view, ui, district)}</div></div>`);
+  return parts.join('');
+}
+
+/** The count, the rows shown so far and the button for more (redrawn alone while the reader types a filter). */
+export function listResults(c, view, ui, district) {
+  const shown = view.rows.slice(0, ui.shown);
+  const more = view.rows.length - shown.length;
+  return `<p class="hint co-list-count" role="status">${esc(view.rows.length ? L(`แสดง ${num(shown.length)} จาก ${num(view.rows.length)} รายการ`, `Showing ${num(shown.length)} of ${num(view.rows.length)}`) : L('ไม่พบรายชื่อที่ตรงกับคำกรอง', 'Nothing matches the filter'))}</p>
+<ol class="co-rows">${listRows(c, shown, {showArea: Boolean(district), focusId: ui.focusId})}</ol>
+${more > 0 ? `<p><button type="button" class="btn quiet co-more-rows" data-action="list-more">${esc(L(`แสดงอีก ${num(Math.min(50, more))} รายการ`, `Show ${num(Math.min(50, more))} more`))}</button></p>` : ''}
+<p class="hint">${esc(L('ทุกสถานประกอบการที่จด VAT ในพื้นที่นี้ (สำนักงานใหญ่และสาขา) ตามไฟล์กรมสรรพากร 13 พ.ย. 2569 · ชื่อตามที่จดทะเบียน · อาคารตามช่องอาคารในที่อยู่จด VAT · กดชื่อเพื่อดูสาขาอื่นของนิติบุคคลนั้น', 'Every VAT establishment here (head offices and branches) in the Revenue Department file of 13 Nov 2026 · names as registered · the building is the building field of the registered VAT address · press a name to see its other establishments'))}</p>`;
+}
+
+/** The juristic person opened from the search or a list (any of the 761,276; ten or more establishments open their national view). */
+export function focusCard(c, ent, hq) {
+  const {index} = c;
+  if (!ent) return `<section class="section co-focus"><p class="hint">${esc(L('กำลังโหลดนิติบุคคล…', 'Loading the juristic person…'))}</p></section>`;
+  const fi = formIndex(ent.f);
+  const lines = [];
+  const formEn = ['Limited company', 'Public limited company', 'Limited partnership', 'Registered ordinary partnership'][fi] || '';
+  lines.push(`<p class="eyebrow">${esc(L('นิติบุคคล', 'Juristic person'))} · ${esc(FORMS[fi] ? L(FORMS[fi].th, formEn) : '')}</p><h3 class="co-focus-name"${KEEP_TH}>${esc(ent.name)}</h3>`);
+  lines.push(`<p class="hint data-number">${esc(L('เลขทะเบียน', 'Registration no.'))} ${esc(ent.id)}${ent.founded ? esc(L(` · จดทะเบียนปี ${ent.founded + 543} (จากเลขทะเบียน)`, ` · registered ${ent.founded} (from the number)`)) : ''}</p>`);
+  const home = areaWhere(index, ent.area), act = areaAction(index, ent.area);
+  lines.push(`<p>${esc(L(`สถานประกอบการที่จด VAT ${num(ent.est)} แห่ง`, `${num(ent.est)} VAT ${ent.est === 1 ? 'establishment' : 'establishments'}`))}${home ? ` · ${esc(ent.noHQ ? L('ไม่พบแถวสำนักงานใหญ่ แห่งแรกอยู่ที่', 'no head-office row; the first is in') : L('สำนักงานใหญ่:', 'head office:'))} ${act ? `<button type="button" class="link-button" data-action="${act[0]}" data-id="${esc(act[1])}"${EN ? KEEP_TH : ''}>${esc(home)}</button>` : `<span${EN ? KEEP_TH : ''}>${esc(home)}</span>`}` : ''}</p>`);
+  if (hq) {
+    const facts = [];
+    if (hq.vat) facts.push(esc(L(`เริ่มจด VAT ${vatDay(hq.vat)}`, `VAT from ${vatDay(hq.vat)}`)));
+    if (hq.building) facts.push(`${esc(L('อาคารในที่อยู่จด VAT:', 'building in the VAT address:'))} <span${KEEP_TH}>${esc(hq.building)}</span>`);
+    if (facts.length) lines.push(`<p class="hint">${facts.join(' · ')}</p>`);
+    if (hq.place) { const b = c.buildings?.byId.get(hq.place); lines.push(`<p><button type="button" class="btn quiet" data-action="open-building" data-id="${esc(hq.place)}">${esc(L('ดูอาคารบนแผนที่ 3 มิติ', 'See the building in 3D'))}${b ? ` · <span${nameAttr(b.nameEn)}>${esc(buildingName(b))}</span>` : ''}</button></p>`); }
+    if (hq.closed) lines.push(`<p class="hint"><span class="co-badge">${esc(L(`กรมพัฒนาธุรกิจการค้าบันทึกจดเลิก ${closedMonth(hq.closed)}`, `DBD recorded a dissolution, ${closedMonth(hq.closed)}`))}</span> ${esc(L('แต่ยังอยู่ในรายชื่อ VAT ของไฟล์ 13 พ.ย. 2569', 'yet it is still on the VAT list of 13 Nov 2026'))}</p>`);
+  }
+  if (ent.branches.length) {
+    const by = new Map();
+    for (const a of ent.branches) by.set(a, (by.get(a) || 0) + 1);
+    const items = [...by].map(([a, n]) => { const w = areaWhere(index, a), x = areaAction(index, a); return `<li>${x ? `<button type="button" class="link-button" data-action="${x[0]}" data-id="${esc(x[1])}"${EN ? KEEP_TH : ''}>${esc(w || String(a))}</button>` : esc(w || String(a))} <span class="hint data-number">${esc(L(`${num(n)} สาขา`, `${num(n)} ${n === 1 ? 'branch' : 'branches'}`))}</span></li>`; }).join('');
+    lines.push(`<h4 class="co-area-h">${esc(L('สาขา', 'Branches'))}</h4><ul class="co-tenants">${items}</ul>`);
+  }
+  if (ent.est >= 10) lines.push(`<p><button type="button" class="btn" data-action="open-company" data-id="${esc(ent.id)}">${esc(L(`ดูสถานประกอบการทั้ง ${num(ent.est)} แห่งตามจังหวัด`, `See all ${num(ent.est)} establishments by province`))}</button></p>`);
+  lines.push(`<p><button type="button" class="btn quiet" data-action="close-focus">${esc(L('ปิดนิติบุคคลนี้', 'Close this juristic person'))}</button></p>`);
+  return `<section class="section co-focus" aria-label="${esc(L('นิติบุคคลที่เลือก', 'The juristic person chosen'))}">${lines.join('')}</section>`;
 }
 
 /* ---------- table ---------- */
