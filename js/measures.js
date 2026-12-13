@@ -42,7 +42,7 @@ export const FORMS = Object.freeze([
 
 /** The four parts of every provenance line (dataset · source · date · boundary). */
 export const PROVENANCE = Object.freeze({
-  dataset: () => L('research.TH.company · ทะเบียนวิจัย CityMETER Company (รุ่น company-r1)', 'research.TH.company · CityMETER Company research sheet (release company-r1)'),
+  dataset: () => L('research.TH.company · ทะเบียนวิจัย CityMETER Company (รุ่น company-r4)', 'research.TH.company · CityMETER Company research sheet (release company-r4)'),
   source: () => L('กรมสรรพากร · รายชื่อผู้ประกอบการจดทะเบียนภาษีมูลค่าเพิ่ม (data.rd.go.th)', 'Revenue Department · list of VAT registrants (data.rd.go.th)'),
   date: () => L('ไฟล์ 13 พ.ย. 2569', 'file of 13 Nov 2026'),
   boundary: () => L('ขอบจังหวัด อำเภอ/เขต ตำบล/แขวงของ CityMETER', 'CityMETER province, district and subdistrict outlines'),

@@ -86,3 +86,13 @@ against `data/events`:
 
 writes `data/industry/` (`DATA_METHOD.md` §12). It fails when a subdistrict-year, or a district-year without a blank
 month, differs from `data/events`, when an event repeats, or when a code falls outside its province or district.
+
+## Areas of company-r4 (0.5.2)
+
+The coded table of company-r3 (`vat_coded.tsv` with tab 39's moves and the Khok Kwang row) plus the 3,069 bank rows of the
+companion's 56_VAT_ADDED_R4 in the same 11 columns (`area_match` = `r4_rd_name_triple` or
+`r4_rd_name_triple_district_only`), and `vat_extra.tsv` plus the same rows (VAT date, building, `unknown` DBD status and
+TSIC). Then `aggregate.py` and `index.py` with `RELEASE=company-r4` and the `AREA_SUMMARY` note, `vat_series.py`
+(`--base` the company-r3 table, `--coded` the r4 table) and `lists.py` with the r4 tables. The gate compares the recount
+with 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 of the companion after the addition (0 differences).
+

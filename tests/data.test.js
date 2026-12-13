@@ -14,10 +14,12 @@ test('77 provinces, 928 districts, 7,436 subdistricts; national totals of the VA
   assert.equal(index.districts.code.length, 928);
   assert.equal(index.units.code.length, 7436);
   const n = index.national;
-  assert.equal(n.est, 1027302);
+  // 0.5.2 (company-r4): the 3,069 establishments of the 9 Thai public banks that company-r1's name rule left out
+  assert.equal(n.est, 1027302 + 3069);
   assert.equal(n.hq + n.br, n.est);
-  assert.equal(n.entities, 761276);
-  assert.equal(n.hq, 761262);
+  assert.equal(n.entities, 761276 + 9);
+  assert.equal(n.hq, 761262 + 9);
+  assert.equal(n.forms[1], 1448 + 9, 'public limited companies: the 9 banks');
 });
 
 test('areas add up: provinces, districts and subdistricts against the national total and the unassigned rows', () => {
@@ -52,12 +54,12 @@ test('time series: 83 national months with no gap; provinces from Jan 2020; null
   const first = bkk.new.findIndex(Number.isFinite);
   assert.equal(s.dbd.months[first], '2020-01');
   assert.ok(bkk.new.slice(0, first).every(v => v === null));
-  assert.equal(sum(s.vat.national.hq) + sum(s.vat.national.br), 1027301, 'all but the row without a province');
+  assert.equal(sum(s.vat.national.hq) + sum(s.vat.national.br), 1027301 + 3069, 'all but the row without a VAT date (0.5.2: the bank establishments recounted in)');
 });
 
-test('juristic persons with ten or more establishments: 1,860, provinces add up to their establishments', () => {
+test('juristic persons with ten or more establishments: 1,868 (0.5.2: 8 banks join), provinces add up to their establishments', () => {
   const c = readJSON('data/companies.json').companies;
-  assert.equal(c.length, 1860);
+  assert.equal(c.length, 1860 + 8);
   for (const x of c) {
     assert.ok(x.est >= 10, x.id);
     assert.ok(/^\d{13}$/.test(x.id), x.id);

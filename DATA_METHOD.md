@@ -12,7 +12,7 @@ in the shards (the sheet keeps juristic legal forms only).
 
 | Gate | Result |
 | :-- | :-- |
-| Rows | 1,027,302 establishments · 761,276 juristic persons · 761,262 head offices · 266,040 branches · 14 juristic persons without a head-office row |
+| Rows | Since 0.5.2 (company-r4): 1,030,371 establishments · 761,285 juristic persons · 761,271 head offices · 269,100 branches · 14 juristic persons without a head-office row (company-r1: 1,027,302 · 761,276 · 761,262 · 266,040; §13) |
 | Keys | every 13-digit number passes its check digit; branch numbers are 5 digits; no number–branch pair repeats |
 | Areas | the sheet's own codes: district 1,027,300 rows; subdistrict 1,022,756 rows (exact 1,022,537 + manual 219: the spelling ศรีษะทอง → ศีรษะทอง) |
 | Unassigned | Since release 0.4.9 (company-r2 with the owner's move of 2026-12-13 10:56): 4,393 rows lack a subdistrict (4,546 in company-r1, mostly old khwaeng names of Bang Bon and Bang Na that were split; 152 placed by evidence and 1 moved on the owner's decision, below): 4,391 name a district only (4,390 old khwaeng of Bang Na and Bang Bon, 1 in Phu Wiang) — counted in the district and province, never guessed into a khwaeng; 1 names a province only (Chon Buri); 1 names no province (0105569079237/00000; in the national total only) |
@@ -51,7 +51,7 @@ label, the panel and the table.
 
 ## 6. Juristic persons
 
-`data/companies.json`: the 1,860 juristic persons with ten or more establishments (the sheet's 34_MULTI_BRANCH), with
+`data/companies.json`: the 1,868 juristic persons with ten or more establishments (the sheet's 34_MULTI_BRANCH 1,860, and since 0.5.2 eight banks, §13), with
 their establishments per province. Top lists in the panel (head offices with the most establishments, juristic persons
 with the most branches in an area) are computed from the same shards. Since 0.4.8 every one of the 761,276 can be
 searched and every establishment is listed in its district and subdistrict (§10); the 1,860 keep their national view.
@@ -284,4 +284,32 @@ Owner 2026-12-13 23:46, VERBATIM: “ข้อมูลจาก dbd และ r
   the chart above (the numbers carry the reading); the capital line; notes on the code, the capital and the partial year.
 - **Limits**: the objective is what the founders wrote at registration, not the business carried on today; one section a
   juristic person; matched by name to the area as §11.
+
+## 13. Banks left out by the first name rule (0.5.2, company-r4)
+
+Claude asked on 2026-12-14 at 00:43, VERBATIM: “ให้พี่เติมสาขาธนาคาร 3,079 แห่งเข้าชุดข้อมูล company แล้วขึ้นเว็บพร้อม Yolk ในรอบถัดไปไหม?” — owner at 00:52, VERBATIM: “เติมเลย”
+
+- **Finding** (Observed fact): the two RD files of 13 Nov 2026 that company-r1 was built from (SHA-256 recorded in the
+  master's 05_SOURCES rows 24–25 and equal to the files downloaded again on 2026-12-14) hold 20,415 juristic number–branch
+  keys that company-r1 lacks; every company-r1 row but one is in them. company-r1 kept only names written with one of the
+  four DBD legal forms and a valid check digit (12_NATIONAL_PLAN row 15; the national architecture note gives 1,204,751
+  rows → 1,204,512 valid keys → 1,027,302 kept), so names starting with “ธนาคาร” fell out while UOB, registered as
+  “บริษัท ธนาคารยูโอบี”, is in (Inference from that rule and the rows).
+- **Added**: the 3,069 establishments of the 9 Thai public banks (13 digits starting 0, 4th digit 7, name starting
+  “ธนาคาร”; 9 head offices, all in Bangkok; 3,060 branches in 77 provinces), as public limited companies.
+- **Areas**: each row takes the codes the release already gives the same RD province–district–subdistrict names (the
+  majority where a name triple carries more than one code: 5 triples); 3,064 rows reach a subdistrict, 5 the district only
+  (Bang Na 1047: 3, Bang Bon 1050: 2 — old khwaeng names, as §2). `unassigned.subdistrict` 4,393 → 4,398.
+- **Left out until the owner decides**: 11 establishments of 9 foreign bank branches (numbers starting 0100; not one of
+  the four forms the page counts), the RD-assigned numbers 0992 (groups of persons and ordinary partnerships), 0993
+  (juristic persons) and 0994 (payers of income) as ChatGPT read them in the RD manual, and associations and chambers.
+- **Gate**: the recount of the r4 coded table equals the companion's 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 after
+  ChatGPT added the same rows (tab 56_VAT_ADDED_R4); before the addition the recount of company-r3 equalled both tabs
+  (fingerprints of 8,349 and 33,871 non-empty rows). The VAT series of `data/series.json` is recounted from the same table
+  (`scripts/build/vat_series.py`, which first checks that the old series equals the recount of company-r3).
+- **Order**: Yolk MCP carries the same rows first; the page follows (as 0.4.9).
+- **Changes on the page**: Bangkok 354,567 → 355,430 establishments; public limited companies with a head office
+  1,448 → 1,457; juristic persons with ten or more establishments 1,860 → 1,868; the banks appear in the lists, the search
+  and the top branch lists of their areas. The registered capital crawl lists the 9 numbers at the end of `ids.txt`
+  (761,285).
 
