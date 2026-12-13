@@ -36,3 +36,7 @@ Run from the work folder that holds `gaz/`, `geom/`, `vat_coded.tsv`, the master
 (152 rows, each in the district it already names), then `aggregate.py` and `index.py` with `RELEASE=company-r2` and
 `AREA_SUMMARY=<note>`; the gate compares `build/agg.json` with 30_AREA_SUMMARY_R2 of the company-r2 companion export
 (0 differences).
+
+Since 0.4.5 the same build also places 0433554000741/00000 in 380803 (district 3808) on the owner's decision of 2026-12-13
+10:56 (`how` = `r3_owner_moved_2026-12-13` in `vat_coded.tsv`); 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 of the
+companion carry the same move, and the gate compares them again.

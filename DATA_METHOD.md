@@ -15,7 +15,7 @@ in the shards (the sheet keeps juristic legal forms only).
 | Rows | 1,027,302 establishments · 761,276 juristic persons · 761,262 head offices · 266,040 branches · 14 juristic persons without a head-office row |
 | Keys | every 13-digit number passes its check digit; branch numbers are 5 digits; no number–branch pair repeats |
 | Areas | the sheet's own codes: district 1,027,300 rows; subdistrict 1,022,756 rows (exact 1,022,537 + manual 219: the spelling ศรีษะทอง → ศีรษะทอง) |
-| Unassigned | Since the areas of company-r2: 4,394 rows name a district only (4,546 in company-r1, mostly old khwaeng names of Bang Bon and Bang Na that were split; 152 placed by evidence, below) — counted in the district and province, never guessed into a khwaeng; 2 rows no district; 1 row no province (0105569079237/00000) |
+| Unassigned | Since the areas of company-r2: 4,393 rows name a district only (4,546 in company-r1, mostly old khwaeng names of Bang Bon and Bang Na that were split; 152 placed by evidence and 1 moved on the owner's decision, below) — counted in the district and province, never guessed into a khwaeng; 2 rows no district; 1 row no province (0105569079237/00000) |
 | Reconciliation | the recount from the 16 shard exports equals the sheet tab 30_AREA_SUMMARY for all 8,441 areas (77 provinces, 928 districts, 7,436 subdistricts): 0 differences · 34_MULTI_BRANCH 1,860 juristic persons = the recount |
 
 ## 3. Measures
@@ -97,8 +97,11 @@ Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ 
 - **Areas of company-r2** (owner 2026-12-13 00:47, VERBATIM: “แขวง 153 แถวจะขยับพร้อม Yolk ในรอบถัดไปเลย”): tab
   39_SUBDISTRICT_RESOLUTION places 152 district-only rows in a khwaeng of the same district (Bang Na 125, Bang Bon 27;
   high confidence, by the RD address, the venue's operator or an official filing; `release_status` candidate_verified_r2).
-  One more (0433554000741/00000) points to a subdistrict of another district (380803 in 3808, not 3801 as named): kept at
-  the district it names, `held_district_conflict`, for the owner. The page counts the areas of 30_AREA_SUMMARY_R2 and Yolk
+  One more (0433554000741/00000) points to a subdistrict of another district: its RD address names ต.โคกกว้าง อ.เมืองบึงกาฬ,
+  the district before Bung Khla was split from it (minor district 1 April 1991, district 5 December 1996); today ต.โคกกว้าง is
+  380803 in 3808. It stayed at 3801 (`held_district_conflict`) until the owner's decision of 2026-12-13 10:56, VERBATIM:
+  “ย้ายเลย”; since release 0.4.5 it counts in 380803 (3801: 664 → 663 establishments, its district-only rows 1 → 0; 3808:
+  39 → 40; 380803: 10 → 11; Bueng Kan unchanged), with Yolk's groups of the same day. The page counts the areas of 30_AREA_SUMMARY_R2 and Yolk
   the groups of 31_YOLK_AREA_GROUPS_R2, released together so they never count an area differently. Gate: the recount with
   the 152 moves equals 30_AREA_SUMMARY_R2 in all 8,441 areas (0 differences), and 31_YOLK_AREA_GROUPS_R2 adds up to it in
   every area; only six khwaeng change (บางนาเหนือ 2,867 → 2,956 · บางนาใต้ 2,306 → 2,342 · บางบอนเหนือ 1,093 → 1,095 ·
