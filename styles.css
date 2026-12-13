@@ -1133,3 +1133,27 @@ button.bar-row:focus-visible { outline: 3px solid var(--interaction-focus-ring);
 .co-open-key { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; }
 .co-open-swatch { width: 12px; height: 12px; background: var(--map-active-layer); border: 1px solid var(--map-selected-stroke); transform: skewY(-12deg); flex: none; }
 
+
+/* 0.4.7 · every establishment of an area, the name search's juristic person, founding years (data/lists) */
+.co-area-h { font-size: 13px; line-height: 1.45; font-weight: 600; margin: 14px 0 2px; }
+.co-area-series .ts-chart { height: 120px; }
+.co-list { margin-top: 12px; }
+.co-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.co-tab { min-height: 36px; padding: 6px 12px; font-size: 12.5px; white-space: normal; text-align: left; }
+.co-tab[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-canvas); border-color: var(--text-primary); }
+.co-tab:focus-visible, .co-row-btn:focus-visible { outline: 3px solid var(--interaction-focus-ring); outline-offset: 2px; }
+.co-list-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.co-list-sort select { width: auto; min-width: 8.5em; font-size: 13px; padding: 8px 10px; }
+.co-list-filter input { font-size: 13px; }
+.co-list-count { margin: 8px 0 2px; }
+.co-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.co-row-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; white-space: normal; font: inherit; color: inherit; }
+.co-row-btn:hover, .co-row.is-focus .co-row-btn { background: var(--surface-alt); }
+.co-row-name { font-size: 13.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.co-row-meta { font-size: 11.5px; line-height: 1.5; color: var(--text-metadata); overflow-wrap: anywhere; }
+.co-badge { display: inline-block; padding: 0 5px; border: 1px solid var(--border-default); border-radius: 4px; font-size: 11px; line-height: 1.6; color: var(--text-secondary); }
+.co-more-rows { margin-top: 6px; }
+.co-focus { border: 1px solid var(--border-default); border-radius: 10px; padding: 12px; background: var(--surface-raised); }
+.co-focus .eyebrow { margin: 0; }
+.co-focus-name { font-size: 17px; line-height: 1.4; margin: 2px 0 4px; overflow-wrap: anywhere; }
+.co-focus p { margin: 6px 0 0; }

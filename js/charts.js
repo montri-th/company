@@ -54,23 +54,24 @@ export function birthsDeaths({months, up, down, upLabel, downLabel, height = 150
 }
 
 /** Stacked yearly columns (head offices + branches still registered, by the year their VAT registration began). */
-export function stackedYears({years, a, b, aLabel, bLabel, height = 120}) {
+/** `b` null = one series (founding years, 0.4.7); `aria` names what a chart of another kind shows. */
+export function stackedYears({years, a, b = null, aLabel, bLabel = '', height = 120, aria = null}) {
   const n = years.length;
   if (!n) return '';
   const W = 320, H = height, base = H - 14;
-  const max = Math.max(1, ...years.map((_, i) => (a[i] || 0) + (b[i] || 0)));
+  const max = Math.max(1, ...years.map((_, i) => (a[i] || 0) + (b ? b[i] || 0 : 0)));
   const step = W / n, bw = Math.max(1, step * 0.78);
   let bars = '', ticks = '';
   years.forEach((y, i) => {
     const x = (i * step + (step - bw) / 2).toFixed(2);
-    const ha = ((a[i] || 0) / max) * (base - 6), hb = ((b[i] || 0) / max) * (base - 6);
-    const t = `<title>${esc(`${yearLabel(y)} · ${aLabel} ${num(a[i] || 0)} · ${bLabel} ${num(b[i] || 0)}`)}</title>`;
+    const ha = ((a[i] || 0) / max) * (base - 6), hb = b ? ((b[i] || 0) / max) * (base - 6) : 0;
+    const t = `<title>${esc(b ? `${yearLabel(y)} · ${aLabel} ${num(a[i] || 0)} · ${bLabel} ${num(b[i] || 0)}` : `${yearLabel(y)} · ${aLabel} ${num(a[i] || 0)}`)}</title>`;
     bars += `<rect class="ts-a" x="${x}" y="${(base - ha).toFixed(1)}" width="${bw.toFixed(2)}" height="${ha.toFixed(1)}">${t}</rect>`;
-    bars += `<rect class="ts-b" x="${x}" y="${(base - ha - hb).toFixed(1)}" width="${bw.toFixed(2)}" height="${hb.toFixed(1)}">${t}</rect>`;
+    if (b) bars += `<rect class="ts-b" x="${x}" y="${(base - ha - hb).toFixed(1)}" width="${bw.toFixed(2)}" height="${hb.toFixed(1)}">${t}</rect>`;
     if (i === 0 || i === n - 1 || Number(y) % 10 === 0) ticks += `<text class="ts-label" x="${(i * step + step / 2).toFixed(1)}" y="${H - 1}" text-anchor="middle">${esc(yearLabel(y))}</text>`;
   });
-  const aria = L(`${aLabel}และ${bLabel}ที่ยังจด VAT อยู่ ตามปีที่เริ่มจด ${yearLabel(years[0])}–${yearLabel(years[n - 1])}`, `${aLabel} and ${bLabel} still registered, by the year their VAT registration began, ${years[0]}–${years[n - 1]}`);
-  return `<svg class="ts-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" preserveAspectRatio="none">
+  const label = aria || L(`${aLabel}และ${bLabel}ที่ยังจด VAT อยู่ ตามปีที่เริ่มจด ${yearLabel(years[0])}–${yearLabel(years[n - 1])}`, `${aLabel} and ${bLabel} still registered, by the year their VAT registration began, ${years[0]}–${years[n - 1]}`);
+  return `<svg class="ts-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" preserveAspectRatio="none">
 <line class="ts-axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}${ticks}</svg>`;
 }
 
