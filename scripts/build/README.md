@@ -33,6 +33,7 @@ Run from the work folder that holds `gaz/`, `geom/`, `vat_coded.tsv`, the master
 A venue whose point moves in its own demo (0.4.5: Empire Tower, Office commit c978283): check out every demo at the
 commit in `meta.venueSources` except the one that moved, run step 1, drop the moved venues from the earlier probe and
 pass it to step 2 as `--reuse`, run step 3 with the same `--probe-date`, and compare: only the moved venues may change.
+0.4.6 did so for Office 0.6.13 (commit 1ff4355): 16 venues moved, nothing else changed.
 
 ## Areas of company-r2
 

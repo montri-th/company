@@ -582,10 +582,10 @@ export function shapeTile(tile, layer, {regions = [], hosts = [], radiusM, offse
  * `height_m`, the dataset's model estimate (cmHeight). Footprints carry `source: 'cm'` and are whole (never cut by
  * a tile edge). Returns {features, footprints, kept, away, shared, inParts}.
  */
-export function shapeCmTile(tile, layer, {regions = [], radiusM, offsetM, segments = 3, slot = 0, skipRings = [], taken = null, osm = null, seen = new Set(), near = null} = {}) {
+export function shapeCmTile(tile, layer, {regions = [], radiusM, offsetM, segments = 3, slot = 0, skipRings = [], taken = null, osm = null, seen = new Set(), near = null, venues = []} = {}) {
   const features = [], footprints = [];
-  let kept = 0, away = 0, shared = 0, inParts = 0, osmFirst = 0, ordinal = 0;
-  if (!layer?.features?.length) return {features, footprints, kept, away, shared, inParts, osmFirst};
+  let kept = 0, away = 0, shared = 0, inParts = 0, osmFirst = 0, ordinal = 0, venueHosts = 0;
+  if (!layer?.features?.length) return {features, footprints, kept, away, shared, inParts, osmFirst, venueHosts};
   const extent = layer.extent || 4096;
   const mpu = metresPerTileUnit(tile, extent);
   const r = radiusM / mpu, d = offsetM / mpu;
@@ -596,6 +596,10 @@ export function shapeCmTile(tile, layer, {regions = [], radiusM, offsetM, segmen
   const nearUnits = Array.isArray(near) && near.length >= 4 ? toTile(near) : null;
   const tb = tileBox(tile), skip = skipRings.filter(ring => boxesMeet(ringBox(ring), tb)).map(toTile);
   const gapUnits = (CM_GAP_M * scaleOf(tile)) / (mpu * extent); // CM_GAP_M in z14-frame units
+  // Venue points in this tile (tile units), for the host exception below.
+  const venueUnits = venues.length ? venues.filter(([lon, lat]) => lon >= tb[0] && lon <= tb[2] && lat >= tb[1] && lat <= tb[3])
+    .map(([lon, lat]) => lonLatToTileUnits(lon, lat, tile, extent)) : [];
+  const holdsVenue = poly => venueUnits.some(p => pointInRing(p, poly.outer) && !poly.holes.some(h => pointInRing(p, h)) && !(osm?.size && osm.covers(g(p))));
   for (const {f, polygons} of layerPolygons(layer)) {
     const height = cmHeight(f.properties);
     for (const poly of polygons) {
@@ -612,7 +616,13 @@ export function shapeCmTile(tile, layer, {regions = [], radiusM, offsetM, segmen
       if (skip.some(o => pointInRing(at, o))) { inParts++; continue; }
       // …or OSM draws it already, offset or cut differently (they overlap), or has mapped the block it stands in (an
       // OSM building within CM_GAP_M): the gap test holds the coverage test, since overlapping rings are 0 apart.
-      if (osm?.size && osm.near(poly.outer.map(g), gapUnits)) { osmFirst++; continue; }
+      // Venue host exception (D36, 2026-12-13): the CityMETER building that holds a venue's point stays when no OSM
+      // building holds that point — OSM has not mapped the venue's own building, and a smaller OSM building within
+      // CM_GAP_M must not hide it (owner 02:17 “Building 3d ใช้ OSM ก่อน V4 ถ้า LOD สูงกว่า”: V4 stands in where OSM has none).
+      if (osm?.size && osm.near(poly.outer.map(g), gapUnits)) {
+        if (!holdsVenue(poly)) { osmFirst++; continue; }
+        venueHosts++;
+      }
       const outer = toLonLat(poly.outer);
       const shapedOuter = roundRing(offsetRing(poly.outer, d, 1), r, segments, {encloseOffset: d});
       const shapedHoles = poly.holes.map(h => roundRing(offsetRing(h, d, 1), r, segments, {encloseOffset: d}))
@@ -623,7 +633,7 @@ export function shapeCmTile(tile, layer, {regions = [], radiusM, offsetM, segmen
       kept++;
     }
   }
-  return {features, footprints, kept, away, shared, inParts, osmFirst};
+  return {features, footprints, kept, away, shared, inParts, osmFirst, venueHosts};
 }
 
 function ringBox(ring) {
@@ -692,7 +702,7 @@ export function installMassing(map, {sourceId = 'openmaptiles', beforeId, colors
   // Context features carry their fade as a property (written at shaping time and when the anchors change).
   const contextColor = () => ['interpolate', ['linear'], ['coalesce', ['get', 'fade'], 1], 0, palette.quiet, 1, palette.ground];
   let enabled = true, hiddenIds = [], disposed = false, token = 0, lastKey = '', lastBucket = -1, lastTruncated = false;
-  let lastInput = {regions: [], hosts: [], latitude: 13.75, city: true, zones: []};
+  let lastInput = {regions: [], hosts: [], latitude: 13.75, city: true, zones: [], venues: []};
   const cache = new Map(), cmCache = new Map();
 
   const before = beforeId && map.getLayer(beforeId) ? beforeId : undefined;
@@ -838,9 +848,9 @@ export function installMassing(map, {sourceId = 'openmaptiles', beforeId, colors
    * city: the city tier is shown (3D) — kept for zoom- and move-triggered rebuilds;
    * zones: CityMETER units (js/shell/building-units.js) meeting the regions, drawn from CityMETER Building V4.
    */
-  async function update({regions = lastInput.regions, hosts = lastInput.hosts, zoom = map.getZoom(), enabled: on = enabled, city = lastInput.city ?? enabled, latitude = lastInput.latitude, anchors: nextAnchors = null, center = null, zones = lastInput.zones} = {}) {
+  async function update({regions = lastInput.regions, hosts = lastInput.hosts, zoom = map.getZoom(), enabled: on = enabled, city = lastInput.city ?? enabled, latitude = lastInput.latitude, anchors: nextAnchors = null, center = null, zones = lastInput.zones, venues = lastInput.venues} = {}) {
     enabled = on;
-    lastInput = {regions, hosts, latitude, city, zones};
+    lastInput = {regions, hosts, latitude, city, zones, venues};
     if (nextAnchors) setAnchors(nextAnchors);
     // In plan view (pitch 0) the focus tier still draws as flat rounded footprints; the city tier is hidden.
     for (const id of [CITY_LAYER, CONTEXT_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', enabled && city ? 'visible' : 'none');
@@ -854,7 +864,7 @@ export function installMassing(map, {sourceId = 'openmaptiles', beforeId, colors
     const ready = typeof tileUrl === 'function' && tiles.length > 0 && tiles.every(t => Boolean(tileUrl(t)));
     const plan = typeof cmTileUrl === 'function' && !waiting ? planCmRequests(tiles, zones, {center: camera, max: maxCm}) : {requests: [], zonesByTile: new Map(), truncated: false};
     const ringKey = rings => `${rings.length}:${rings.map(r => r.length + ':' + r[0]?.join(',')).join('|')}`;
-    const key = `${enabled}|${ready}|${bucket}|${city}|${ringKey(regions)}|${ringKey(hosts)}|${tiles.map(t => `${t.x}/${t.y}`).join(',')}|${plan.requests.map(q => q.key).join(',')}|${near ? (waiting ? 'wait' : near.key) : ''}`;
+    const key = `${enabled}|${ready}|${bucket}|${city}|${ringKey(regions)}|${ringKey(hosts)}|${venues.length}:${venues[0]?.join(',') || ''}|${tiles.map(t => `${t.x}/${t.y}`).join(',')}|${plan.requests.map(q => q.key).join(',')}|${near ? (waiting ? 'wait' : near.key) : ''}`;
     if (key === lastKey) return {features: 0, tiles: 0, cached: true};
     // Following the camera (onRetile) also when the focus is shaped round it.
     lastKey = key; lastBucket = bucket; lastTruncated = truncated || Boolean(near);
@@ -922,12 +932,12 @@ export function installMassing(map, {sourceId = 'openmaptiles', beforeId, colors
         sliceStart = now();
       }
     }
-    const cm = {requests: plan.requests.length, failed: cmLayers.filter(l => !l).length, truncated: plan.truncated, kept: 0, away: 0, shared: 0, inParts: 0, osmFirst: 0};
+    const cm = {requests: plan.requests.length, failed: cmLayers.filter(l => !l).length, truncated: plan.truncated, kept: 0, away: 0, shared: 0, inParts: 0, osmFirst: 0, venueHosts: 0};
     const seen = new Set();
     for (const {q, layer} of drawnCm) {
-      const shaped = shapeCmTile(q.tile, layer, {regions, radiusM, offsetM, slot: q.slot, skipRings: partOutlines, taken, osm: osmIndex, seen, near: near?.ring || null});
+      const shaped = shapeCmTile(q.tile, layer, {regions, radiusM, offsetM, slot: q.slot, skipRings: partOutlines, taken, osm: osmIndex, seen, near: near?.ring || null, venues});
       features.push(...shaped.features); footprints.push(...shaped.footprints);
-      cm.kept += shaped.kept; cm.away += shaped.away; cm.shared += shaped.shared; cm.inParts += shaped.inParts; cm.osmFirst += shaped.osmFirst;
+      cm.kept += shaped.kept; cm.away += shaped.away; cm.shared += shaped.shared; cm.inParts += shaped.inParts; cm.osmFirst += shaped.osmFirst; cm.venueHosts += shaped.venueHosts;
     }
     // Ids are stable per tile building (focusFeatureId, cmFeatureId); the OSM id stays in properties.
     currentFeatures = features;
