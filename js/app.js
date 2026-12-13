@@ -115,6 +115,16 @@ const measure = () => measureOf(state.measure);
 const ctx = () => ({index: state.index, measure: measure(), level: state.level, province: state.province, district: state.district, unit: state.unit,
   company: state.company, series: state.series, frame: state.frames.get(state.province) || null, frameReady: state.frames.has(state.province),
   buildings: state.buildings, companiesById: state.companies?.byId || null, scene: state.scene});
+/** Every place point [lon, lat] and site point: the massing keeps the CityMETER building that holds one where no OSM
+ *  building does (D36). Recomputed when data/buildings.json arrives. */
+function placePoints() {
+  if (!state.buildings) return [];
+  if (placePoints.of !== state.buildings) {
+    placePoints.of = state.buildings;
+    placePoints.list = state.buildings.list.flatMap(x => [...(x.points || [[x.lon, x.lat]]), ...(x.site?.pts || [])]).filter(p => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]));
+  }
+  return placePoints.list;
+}
 const openBuildingRecord = () => (state.buildingId && state.buildings ? state.buildings.byId.get(state.buildingId) || null : null);
 
 /* ---------- theme ---------- */
@@ -586,7 +596,7 @@ function refreshScene() {
   const zones = state.buildingUnits?.zonesFor(regions) || [];
   const center = state.map.getCenter();
   state.massingFor = b ? `${b.id}:${placeReach(b)}` : '';
-  state.massing.update({regions, hosts: [], anchors: b ? [[b.lon, b.lat]] : [center.toArray()], zones, enabled: true,
+  state.massing.update({regions, hosts: [], anchors: b ? [[b.lon, b.lat]] : [center.toArray()], zones, venues: placePoints(), enabled: true,
     // As Office: the city tier only in 3D; in plan view the place's own neighbourhood (focus tier) still draws.
     city: state.view3d, zoom: state.map.getZoom(), latitude: b ? b.lat : center.lat})?.catch(e => console.warn('Massing', e));
   applyScene();
