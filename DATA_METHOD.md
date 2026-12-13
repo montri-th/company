@@ -69,6 +69,8 @@ Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ 
   lists the file and the address `e=<item>:<key>` of each dataset). 22 venues
   (33 rows) are not drawn: their demo has no point for them, or does not
   carry the id (`meta.links.unresolved`, with the reason).
+  A demo's point is fixed in its own sheet and demo, then the venues are rebuilt with that demo's new commit (0.4.5: Empire
+  Tower, Office 0.6.11 commit c978283, moved into its tower on the owner's decision of 2026-12-13 10:56).
 - **Drawing** (0.4.0; owner 2026-12-13 00:47, VERBATIM: “การแสดงอาคาร 3 มิติในแผนที่ควรดูตัวอย่างของ [Office] หรือ
   [Hospital] … พวก venue บางแห่งบางประเภทที่ผูกหลายอาคารเป็น campus หรือ site ก็ให้แสดงตามนั้นด้วย”): the file carries no
   shape. The page draws the city's buildings as the family does (`js/massing.js`, read while the map draws), OpenStreetMap

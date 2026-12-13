@@ -30,6 +30,10 @@ Run from the work folder that holds `gaz/`, `geom/`, `vat_coded.tsv`, the master
 3. `python3 <repo>/scripts/build/buildings.py --links <master export.xlsx> --links2 <companion export.xlsx> --venues build/venues-all.json --names vat_coded.tsv --probe build/footprint-probe-r2.json --probe-date YYYY-MM-DD --out <repo>/data/buildings.json`
    writes `data/buildings.json` (rules in `DATA_METHOD.md` §8).
 
+A venue whose point moves in its own demo (0.4.5: Empire Tower, Office commit c978283): check out every demo at the
+commit in `meta.venueSources` except the one that moved, run step 1, drop the moved venues from the earlier probe and
+pass it to step 2 as `--reuse`, run step 3 with the same `--probe-date`, and compare: only the moved venues may change.
+
 ## Areas of company-r2
 
 `vat_coded.tsv` with tab 39_SUBDISTRICT_RESOLUTION's `candidate_verified_r2` rows placed in their `resolved_subdistrict_code`
