@@ -2,8 +2,8 @@
   "schemaVersion": "1.0.0",
   "documentType": "product-brief",
   "productId": "citymeter-company",
-  "productVersion": "0.4.8",
-  "releaseTag": "20261213-r11",
+  "productVersion": "0.4.9",
+  "releaseTag": "20261213-r12",
   "updatedOn": "2026-12-13",
   "liveUrl": "https://montri-th.github.io/company/",
   "familyUrl": "https://citymeter.pages.dev/company/",
@@ -32,7 +32,7 @@
   ],
   "states": {
     "zero": "measured zero of the list (the list covers the whole country)",
-    "unassigned": "4,394 rows name a district only (company-r2; 4,546 in company-r1, old khwaeng of Bang Bon and Bang Na, 152 placed by evidence), 2 rows no district, 1 row no province: kept, counted at the level they name"
+    "unassigned": "4,393 rows lack a subdistrict (company-r2 with the owner's move of 2026-12-13 10:56; 4,546 in company-r1, 152 placed by evidence in company-r2): 4,391 name a district only (4,390 old khwaeng names of Bang Na and Bang Bon, 1 in Phu Wiang), 1 a province only, 1 no province; kept, counted at the level they name"
   },
   "provenance": {
     "dataset": "research.TH.company (company-r1)",

@@ -67,6 +67,23 @@ test('an area’s rows equal its counts (Silom 100402, Bang Na district 1047 wit
   assert.equal(s.founded.reduce((x, v) => x + v, 0) + s.before + s.unknown, index.units.hq[silom]);
 });
 
+test('0.4.9: the Khok Kwang row is listed in ต.โคกกว้าง 380803 of อ.บุ่งคล้า (owner 2026-12-13 10:56, “ย้ายเลย”)', () => {
+  const m = meta();
+  const {index} = load();
+  const b = bundle(m.bundles[m.districtBundle['3808']]);
+  const ks = rowsIn(b, {unit: '380803'});
+  const rows = ks.map(k => rowOf(b, k));
+  const u = index.byCode.get('380803');
+  assert.equal(rows.length, 11);
+  assert.equal(rows.filter(r => r.br === 0).length, 9);
+  assert.equal(rows.filter(r => r.br === 0).length, index.units.hq[u]);
+  assert.ok(rows.some(r => r.id === '0433554000741' && r.br === 0), 'the moved head office is in its subdistrict');
+  const d1 = index.districtByCode.get('3801');
+  assert.equal(rowsIn(bundle(m.bundles[m.districtBundle['3801']]), {district: '3801'}).length, d1.est);
+  assert.equal(d1.est, 663);
+  assert.equal(d1.nosub, 0);
+});
+
 test('the search: every sampled entry routes to its own file, keys are in order, numbers find their bundle', () => {
   const m = meta();
   const manifest = m.search.manifest;

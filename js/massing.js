@@ -29,13 +29,14 @@
  * present, otherwise the schema's default). They are context, never a claim.
  *
  * Buildings per area (owner 2026-11-01, point 3; js/shell/building-units.js): inside a CityMETER unit — an อปท. (in
- * Bangkok a เขต) where CityMETER Building V4 holds at least 1.15 × the OpenStreetMap buildings — the focus tier draws
+ * Bangkok a เขต) where CityMETER Building V4 holds at least 1.15 × the OpenStreetMap buildings — the focus tier loads
  * that unit's CityMETER buildings (shapeCmTile, same z14 grid, same rounded shape; `height_m` is the dataset's model
- * estimate) in place of the OSM buildings whose interior point falls inside it, keeping the OSM buildings mapped in
- * parts (LOD2) and leaving out the CityMETER buildings standing in their outlines (shapeTile). The city tier hides a
- * replaced tile feature as a whole; its polygons outside the focus come back in a context layer drawn like the city
- * tier. Where a CityMETER tile is missing the area stays on OSM. A credit source names CityMETER Building V4 in the
- * map attribution while any of its buildings is drawn.
+ * estimate). Since D35 (below; owner 2026-12-13) they are the fallback only: every OSM building stays drawn (its parts
+ * LOD2, its podium), an OSM building whose height is OpenMapTiles' default takes the CityMETER height of the same
+ * building, and a CityMETER building is drawn only where OSM has no building within CM_GAP_M (shapeTile `taken`,
+ * shapeCmTile `osm`) — or, since D36 (0.4.6), where it holds a place's point that no OSM building holds (shapeCmTile
+ * `venues`). Where a CityMETER tile is missing the area stays on OSM. A credit source names CityMETER Building V4 in
+ * the map attribution while any of its buildings, or any of its heights on an OSM building, is drawn.
  */
 import {parseVectorTile, tileToLonLat, lonLatToTileUnits, tilesForBBox, metresPerTileUnit} from './shell/mvt.js';
 import {clipRingToBox, offsetRing, roundRing, isClockwise, ringsIntersect, cleanRing, signedArea, pointInRing, ringBBox} from './shell/geometry.js';
@@ -465,12 +466,14 @@ export function podiumIndex(entries = []) {
  * join which parts make one building (js/shell/building-join.js#groupPieces).
  *
  * `zones` (owner 2026-11-01, point 3): the CityMETER units drawn from CityMETER Building V4 in this tile
- * (js/shell/building-units.js, only those whose CityMETER tiles for this tile loaded). A focus building whose interior
- * point falls in a zone is replaced (not drawn) — except a part of a building OSM maps in parts whose outline falls
- * in the zone: parts stay (LOD2), and the outline comes back in `partOutlines` (lon/lat) so the CityMETER buildings
- * standing in it are left out (shapeCmTile `skipRings`). The city tier hides a replaced (or host-covered) tile
- * feature as a whole — one OpenFreeMap feature can carry many buildings — so its polygons outside the focus come back
- * as `context` features, unshaped, to be drawn like the city tier.
+ * (js/shell/building-units.js, only those whose CityMETER tiles for this tile loaded). D35 (owner 2026-12-13): a focus
+ * building in a zone is drawn all the same and stands for the CityMETER buildings of its place (`cm`, indexCmBuildings;
+ * their keys come back in `taken` for shapeCmTile to leave out), taking their height when its own is the schema's
+ * default (`heightSource: 'cm'` on its footprint); `replaced` stays 0. The outline of a building OSM maps in parts comes
+ * back in `partOutlines` (lon/lat) so the CityMETER buildings standing in it are left out (shapeCmTile `skipRings`), and
+ * is drawn at the podium height OSM gives it under its towers (`podiums`, podiumIndex). The city tier hides a
+ * host-covered tile feature as a whole — one OpenFreeMap feature can carry many buildings — so its polygons outside the
+ * focus come back as `context` features, unshaped, to be drawn like the city tier.
  */
 export function shapeTile(tile, layer, {regions = [], hosts = [], radiusM, offsetM, segments = 3, zones = [], near = null, cm = null, podiums = null} = {}) {
   const extent = layer.extent || 4096;
@@ -579,8 +582,11 @@ export function shapeTile(tile, layer, {regions = [], hosts = [], radiusM, offse
  * holds its interior point — and a building two requests share (`seen`, by geometry) once. Only buildings meeting the
  * focus regions are drawn, minus those whose interior point stands in an outline OSM maps in parts (`skipRings`,
  * lon/lat; their parts are drawn instead). The shape is the focus tier's (offset, rounded corners); the height is
- * `height_m`, the dataset's model estimate (cmHeight). Footprints carry `source: 'cm'` and are whole (never cut by
- * a tile edge). Returns {features, footprints, kept, away, shared, inParts}.
+ * `height_m`, the dataset's model estimate (cmHeight). D35: a CityMETER building is left out where an OSM building is
+ * drawn for it (`taken`, from shapeTile) or stands within CM_GAP_M of it (`osm`, indexOsmBuildings) — `osmFirst` counts
+ * them — unless (D36, 0.4.6) it holds a place's point (`venues`, [lon, lat]) that no OSM building holds — `venueHosts`
+ * counts those. Footprints carry `source: 'cm'` and are whole (never cut by a tile edge). Returns {features, footprints,
+ * kept, away, shared, inParts, osmFirst, venueHosts}.
  */
 export function shapeCmTile(tile, layer, {regions = [], radiusM, offsetM, segments = 3, slot = 0, skipRings = [], taken = null, osm = null, seen = new Set(), near = null, venues = []} = {}) {
   const features = [], footprints = [];

@@ -51,7 +51,7 @@ for pa,idxs in frames.items():
     open(f'{SITE}/data/frames/{pa}.json','wb').write(body)
     frame_hash[pa]=hashlib.sha256(body).hexdigest()
 nat=A['national']
-# RELEASE=company-r2 (areas from 30_AREA_SUMMARY_R2: tab 39's 152 verified khwaeng moves, scripts/build/README.md)
+# RELEASE=company-r2 (areas from 30_AREA_SUMMARY_R2: tab 39's 152 verified khwaeng moves and, since 0.4.7, the Khok Kwang row; scripts/build/README.md)
 meta={'dataset':'research.TH.company','release':os.environ.get('RELEASE','company-r1'),'builtOn':datetime.date.today().isoformat(),
  'snapshot':'2026-11-13','sheet':'CityMETER Company Thailand — DBD, VAT & Venue Research Master 2026-12-12 (16 RD VAT establishment shards NAT-P00–P15)',
  'shardsSha256':open('raw/SHA256SUMS').read().split('\n')[0][:64],
