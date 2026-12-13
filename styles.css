@@ -1103,6 +1103,7 @@ button.bar-row:focus-visible { outline: 3px solid var(--interaction-focus-ring);
 .ts-axis { stroke: var(--border-emphasis); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ts-tick { stroke: var(--border-default); vector-effect: non-scaling-stroke; }
 .ts-label { font: 400 9px var(--font-mono); fill: var(--text-metadata); }
+.ts-value { font: 500 9px var(--font-mono); fill: var(--text-secondary); }
 .ts-up, .ts-a, .ts-up-key, .ts-a-key { fill: var(--series-6-fill); background: var(--series-6-fill); }
 .ts-down, .ts-down-key { fill: var(--series-1-fill); background: var(--series-1-fill); }
 .ts-b, .ts-b-key { fill: var(--series-3-fill); background: var(--series-3-fill); }

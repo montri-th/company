@@ -2,7 +2,8 @@
 
 VAT-registered juristic persons of Thailand by province, district (อำเภอ/เขต) and subdistrict (ตำบล/แขวง): head offices,
 branches and all establishments from the Revenue Department's list of VAT registrants (file of 13 Nov 2026), the
-Department of Business Development's monthly registrations and dissolutions (Jan 2020–Nov 2026), and the juristic persons
+Department of Business Development's monthly registrations and dissolutions (Jan 2020–Nov 2026; by district and
+subdistrict from Jan 2022), and the juristic persons
 with ten or more establishments by province. 2D, or 3D columns in the same LDS colours; buildings and places in 3D.
 Thai and English (`?lang=en`).
 
@@ -13,6 +14,7 @@ Thai and English (`?lang=en`).
 - 0.3.0: 341 buildings and places with 40_BUILDING_LINKS_R2 (hospitals, hotels, industrial estates, factories, universities, schools, a government office); registered capital tried and held (`DATA_METHOD.md` §9)
 - 0.4.0: places drawn as the Office and Hospital demos draw a venue — the family's 3D buildings, the place in the active-layer colour, research sites as their buildings, industrial estates and campuses as the buildings inside their outline; 342 places
 - 0.4.3: OpenStreetMap buildings first (parts and podiums included), CityMETER Building V4 only where OpenStreetMap has none — the Shopping Center demo's rule
+- 0.5.0: DBD registrations and dissolutions of every juristic person by district (monthly) and subdistrict (yearly), and the province series from 2022 rebuilt from the same files — five provinces had read zero (`data/events/`, `DATA_METHOD.md` §11)
 - 0.4.9: the Khok Kwang row counted in ต.โคกกว้าง 380803 of อ.บุ่งคล้า on the owner's decision, after Yolk 1.6.67 carried the same areas
 - 0.4.8: every VAT establishment listed in its district and subdistrict, a search over all 761,276 juristic persons by name or 13-digit number, and head offices by founding year (`data/lists/`)
 

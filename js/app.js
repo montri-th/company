@@ -15,7 +15,7 @@ import {decodeIndex, decodeCompanies, search, unitValue, valueOf} from './model.
 import {MEASURES, DEFAULT_MEASURE, measureOf, nameOf, unitWord, L, isEnglish} from './measures.js';
 import {renderCountry, renderProvince, renderDistrict, renderUnit, renderCompany, renderBuilding, buildingName, tableRows, renderTable, esc, num, provinceName, districtName, unitName,
   areaListsBody, listResults, focusCard, areaWhere} from './panel.js';
-import {createListStore, rowsIn, rowOf, listView, areaSeries, queryKey, PAGE} from './lists.js';
+import {createListStore, rowsIn, rowOf, listView, areaSeries, queryKey, PAGE, areaEvents} from './lists.js';
 import {rampFor, rampLegendHTML} from './scales.js';
 import {installLayers, setUnitOutlines, paintStates, flag, installAreaLabels, setColumns, setBuildings, quietPins, cssVar, SOURCES, LAYERS, BUILDING_CLOSE, FILL_MAX_ZOOM} from './maplayers.js';
 import {installMassing, outerRings} from './massing.js';
@@ -199,6 +199,7 @@ async function fillArea() {
   if (state.listUI.key !== key) state.listUI = {key, tab: 'hq', filter: '', sort: 'name', shown: PAGE};
   if (state.area?.key === key) { renderAreaBody(); return; }
   try {
+    const events = loadEvents(key);  // 0.5.0: the province's DBD registrations and dissolutions, fetched beside the list
     const meta = state.listsMeta || await state.lists.loadMeta();
     const district = key.length === 6 ? key.slice(0, 4) : key;
     const bi = meta.districtBundle[district];
@@ -206,13 +207,29 @@ async function fillArea() {
     const bundle = await state.lists.bundle(bi);
     if (areaKey() !== key) return;
     const ks = rowsIn(bundle, key.length === 6 ? {unit: key} : {district: key});
-    state.area = {key, bundle, ks, series: areaSeries(bundle, ks)};
+    const ev = await events;
+    if (areaKey() !== key) return;
+    state.area = {key, bundle, ks, series: areaSeries(bundle, ks), events: ev};
     renderAreaBody();
   } catch (e) {
     const box = document.querySelector('#co-area .co-area-body');
     if (box && areaKey() === key) box.innerHTML = `<p class="hint">${esc(L('โหลดรายชื่อไม่สำเร็จ ข้อมูลพื้นที่ยังใช้ได้', 'The list did not load; the area still works'))}</p>`;
     partial('data/lists'); console.warn('Area list', key, e);
   }
+}
+/** DBD registrations and dissolutions of a district or a subdistrict (data/events/<ABBR>.json, one file a province, 0.5.0);
+ * never rejects: a failed file gives {failed: true} and the list still draws. */
+const eventsFiles = new Map();
+function loadEvents(key) {
+  const p = state.index?.provinceByCode.get(String(key).slice(0, 2));
+  if (!p) return Promise.resolve(null);
+  if (!eventsFiles.has(p.id)) {
+    eventsFiles.set(p.id, fetchJSON(`data/events/${p.id}.json${V}`, {timeout: 45000}).then(j => {
+      if (!j || j.p !== p.id || !Array.isArray(j.months) || !j.d || !j.s) throw new Error(`Invalid data/events/${p.id}.json`);
+      return j;
+    }).catch(e => { eventsFiles.delete(p.id); throw e; }));
+  }
+  return eventsFiles.get(p.id).then(file => areaEvents(file, key)).catch(e => { partial('data/events'); console.warn('Area events', key, e); return {failed: true}; });
 }
 function areaView() {
   const a = state.area;
@@ -222,7 +239,7 @@ function areaView() {
 function renderAreaBody({focus = ''} = {}) {
   const box = document.querySelector('#co-area .co-area-body');
   if (!box || !state.area || state.area.key !== areaKey()) return;
-  box.innerHTML = areaListsBody(ctx(), {series: state.area.series, view: areaView(), ui: {...state.listUI, focusId: state.focusId}, district: state.area.key.length === 4});
+  box.innerHTML = areaListsBody(ctx(), {series: state.area.series, view: areaView(), ui: {...state.listUI, focusId: state.focusId}, district: state.area.key.length === 4, events: state.area.events, key: state.area.key});
   if (focus) box.querySelector(focus)?.focus();
 }
 function renderAreaResults() {
@@ -579,6 +596,7 @@ const PARTIAL = {
   'data/series.json': ['อนุกรมเวลา', 'แผงไม่แสดงกราฟรายเดือนและรายปี', 'Time series', 'The panel shows no monthly or yearly charts'],
   'data/companies.json': ['รายชื่อนิติบุคคลหลายสาขา', 'ค้นหานิติบุคคลไม่ได้ ข้อมูลพื้นที่ยังใช้ได้', 'Multi-branch juristic persons', 'Juristic persons cannot be searched; the areas still work'],
   'data/buildings.json': ['อาคาร', 'แผนที่ไม่แสดงอาคาร 3 มิติ ข้อมูลพื้นที่ยังใช้ได้', 'Buildings', 'The map shows no 3D buildings; the areas still work'],
+  'data/events': ['จดตั้งและจดเลิกรายพื้นที่', 'แผงอำเภอและตำบลไม่แสดงกราฟจดตั้งและจดเลิก รายชื่อยังใช้ได้', 'Registrations and dissolutions by area', 'District and subdistrict panels show no registration chart; the lists still work'],
   frames: ['ขอบตำบลและแขวง', 'บางจังหวัดไม่แสดงขอบตำบล/แขวงบนแผนที่ ตารางยังใช้ได้', 'Subdistrict outlines', 'Some provinces show no subdistrict outlines on the map; the table still works'],
 };
 function partial(key) {

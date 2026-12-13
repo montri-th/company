@@ -36,8 +36,14 @@ label, the panel and the table.
   missing; 2020–2021 from DBD's published national reports, from Jan 2022 the monthly event files). Provinces from Jan 2020,
   counted by the head-office province at registration: 2020–2021 from DBD's province aggregates (company-r2 tab
   32C_TS_MONTHLY_2020_2021; Feb 2021 provinces add up to 7,285 new registrations against the national report's 7,265 —
-  both kept), from 2022 the event files, where about 1–2% of events a month carry no province and are in the national
-  total only. May–Oct 2026 national totals equal DBD's announcements (ChatGPT's check, 36_QA_GATES).
+  both kept), from 2022 the event files. Since 0.5.0 every province from Jan 2022 is the sum of its districts and of its
+  events that name no district in company-r2 tab 50_TS_DISTRICT_MONTHLY (§11, the same event files): tab 32 had left
+  Lamphun, Lampang, Kamphaeng Phet, Nong Bua Lam Phu and Amnat Charoen at zero in every month from Jan 2022 (8,674 of their
+  events sat in its unknown-province row) and differed by one event in 7 other cells (`data/series.json` `meta.dbdProvinceFix`).
+  The unknown-province row now holds only the 36 registrations that name no province. Nov 2026 dissolutions are blank in
+  every province: 549 rows of that month's file carry a number that could not be read (`dbd.gaps`); the national total
+  keeps DBD's 2,932. A 12-month figure ends at the last month counted (“12 เดือนถึง ต.ค. 2569”), never adding a blank as
+  zero. May–Oct 2026 national totals equal DBD's announcements (ChatGPT's check, 36_QA_GATES).
 - VAT establishments still listed, by the year their VAT registration was approved: tab 32B_TS_VAT_ESTABLISHMENTS. A
   survivor count, not the number opened each year.
 - Benchmark: tab 35_DBD_BENCHMARK — DBD active juristic persons (national 31 Oct 2026; provinces 31 Dec 2025, DBD data
@@ -209,3 +215,42 @@ Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามา�
   deregistration date; DBD's monthly registrations and dissolutions are counted by province (§5). ChatGPT was asked on
   13 Dec 2026 whether earlier RD files or a list of deregistrations exist and which address level DBD's monthly files
   carry, before any series of VAT deregistrations or of dissolutions below the province.
+
+## 11. Registrations and dissolutions by district and subdistrict (0.5.0)
+
+Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามารถแสดง timeseries ตามปีที่จดทะเบียนจัดตั้ง หรือ เลิกกิจการได้ด้วยมั้ย หรือ
+ตามวันเวลาที่จด VAT จดเลิก … 4. ในพื้นที่ที่เล็กที่สุดเช่นตำบล … ถ้าทำได้ ขอให้ทำเลย”
+
+- **Source** (Observed fact): DBD's monthly files of new registrations (DataSet_11_01) and dissolutions (DataSet_11_02),
+  Jan 2022–Nov 2026 — the files tab 32 counts by province. Each row names the head office's subdistrict, district and
+  province as written in that month's file. ChatGPT matched the names to the area codes of company-r2 on 2026-12-13 and
+  wrote the companion's 50_TS_DISTRICT_MONTHLY (60,168 rows), 51_TS_SUBDISTRICT_YEARLY (46,924) and 52_TS_AREA_QA (118),
+  and the 526,670 event rows (event, date, number, codes, match level) as four CSV parts in Drive (not committed; SHA-256
+  in `data/events/meta.json`).
+- **Unit**: one registration or dissolution of a juristic person at DBD (one per event, number and month) — every juristic
+  person registered there, not only VAT registrants. Never add it to the VAT counts of the page.
+- **Matching** (Observed fact, recounted from the event rows): registrations 416,397 — 415,459 to a subdistrict (99.77 %),
+  813 to a district only, 89 to a province only, 36 to no province; dissolutions 110,273 — 109,666 to a subdistrict
+  (99.45 %), 602 to a district only, 5 to a province only. The 1,415 district-only events sit in 53 districts, most in
+  Bang Na 1047 and Bang Bon 1050, whose old khwaeng names match no khwaeng of today (the VAT file has the same gap, §2).
+- **Gate** (build, `scripts/build/events.py`, 0 differences): the event rows recounted equal tab 50 in every district-month
+  and tab 51 in every subdistrict-year; every code sits in its province and district; a district's subdistricts never add
+  up to more than the district in a year; months run without a gap.
+- **Months the files could not fully count** (52_TS_AREA_QA): Nov 2026 dissolutions — 549 rows carry a number in exponent
+  form and cannot be counted once each, so the month is blank (null) in every district and province, never a short bar or
+  zero; the subdistricts' 2026 count holds the readable rows only and reads “at least”. Dec 2022 dissolutions: the file has
+  5,784 rows against DBD's national total of 4,669, kept as in the file. Oct 2023, Nov 2023 and Sep 2024: the provinces add
+  up to one registration fewer than DBD's national total.
+- **Files**: `data/events/<ABBR>.json`, one a province (77, 571 KB in all, the largest Bangkok 27 KB): `months`
+  (2022-01 … 2026-11), `years` (2022 … 2026), `incomplete`, `d` (district → [registrations by month, dissolutions by
+  month]), `s` (subdistrict → [by year, by year]), `po` (the province's events that name no district), `dn` (district →
+  its events that name no subdistrict, by year); `data/events/meta.json` (inputs and their SHA-256, the recount, totals,
+  the differences from tab 32). Written only by `scripts/build/events.py`, which also writes the province series of
+  `data/series.json` from 2022 (§5). The page reads one province file when a district or subdistrict opens.
+- **Page**: a district draws its months (registrations above the axis, dissolutions below, the blank month marked) and the
+  last 12 counted months against the 12 before; a subdistrict draws its years with the value on each bar, the partial year
+  marked * (Jan–Nov 2026), the last full year against the year before, and how many events of its district name no
+  subdistrict. The notes say every juristic person at DBD, not only VAT registrants, and where the location comes from.
+- **Limits**: matched by name, not geocoded; the location is the head office written in the file of that month (a later
+  move does not change an earlier event); a dissolution counts where the file writes the head office at dissolution; no
+  capital (§9).

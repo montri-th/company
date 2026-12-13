@@ -24,7 +24,7 @@ export const yearLabel = y => (isEnglish() ? String(y) : String(Number(y) + 543)
  * `months` ['2022-01', …]; `up`, `down` arrays of numbers or null (null = no file for that month: drawn as a gap with a
  * hatch mark, never as 0).
  */
-export function birthsDeaths({months, up, down, upLabel, downLabel, height = 150}) {
+export function birthsDeaths({months, up, down, upLabel, downLabel, height = 150, gapLabel = null}) {
   const n = months.length;
   if (!n) return '';
   const W = 320, H = height, mid = Math.round(H * 0.6), padL = 4, padR = 4;
@@ -38,6 +38,7 @@ export function birthsDeaths({months, up, down, upLabel, downLabel, height = 150
     if (Number.isFinite(u)) { const h = u / scale; bars += `<rect class="ts-up" x="${x}" y="${(mid - h).toFixed(1)}" width="${bw.toFixed(2)}" height="${h.toFixed(1)}"><title>${esc(`${monthLabel(m)} · ${upLabel} ${num(u)}`)}</title></rect>`; }
     else bars += `<rect class="ts-gap" x="${x}" y="${mid - 10}" width="${bw.toFixed(2)}" height="10"><title>${esc(`${monthLabel(m)} · ${L('ไม่มีไฟล์ของเดือนนี้', 'no file for this month')}`)}</title></rect>`;
     if (Number.isFinite(d)) { const h = d / scale; bars += `<rect class="ts-down" x="${x}" y="${mid}" width="${bw.toFixed(2)}" height="${h.toFixed(1)}"><title>${esc(`${monthLabel(m)} · ${downLabel} ${num(d)}`)}</title></rect>`; }
+    else if (gapLabel && Number.isFinite(u)) bars += `<rect class="ts-gap" x="${x}" y="${mid}" width="${bw.toFixed(2)}" height="10"><title>${esc(`${monthLabel(m)} · ${gapLabel}`)}</title></rect>`;
   });
   // year ticks: January of every year (the first month when it is not January)
   let ticks = '';
@@ -49,6 +50,34 @@ export function birthsDeaths({months, up, down, upLabel, downLabel, height = 150
   });
   const last = n - 1;
   const aria = L(`${upLabel}และ${downLabel}รายเดือน ${monthLabel(months[0])} ถึง ${monthLabel(months[last])}`, `${upLabel} and ${downLabel} by month, ${monthLabel(months[0])} to ${monthLabel(months[last])}`);
+  return `<svg class="ts-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" preserveAspectRatio="none">
+<line class="ts-axis" x1="0" x2="${W}" y1="${mid}" y2="${mid}"/>${bars}${ticks}</svg>`;
+}
+
+/**
+ * Yearly births and deaths (0.5.0, a subdistrict's DBD registrations and dissolutions): one pair of columns per year,
+ * new registrations above the axis and dissolutions below it; `partial` names the last year when it is not complete.
+ */
+export function birthsDeathsYears({years, up, down, upLabel, downLabel, height = 120, partial = ''}) {
+  const n = years.length;
+  if (!n) return '';
+  const W = 320, H = height, mid = Math.round(H * 0.58), pad = 4;
+  const maxUp = Math.max(1, ...up.filter(Number.isFinite)), maxDown = Math.max(1, ...down.filter(Number.isFinite));
+  const scale = Math.max(maxUp / (mid - 16), maxDown / (H - mid - 24));
+  const step = (W - 2 * pad) / n, bw = Math.max(1, step * 0.56);
+  let bars = '', ticks = '';
+  years.forEach((y, i) => {
+    const x = pad + i * step + (step - bw) / 2;
+    const last = i === n - 1 && partial;
+    const tail = last ? ` (${partial})` : '';
+    const u = up[i], d = down[i];
+    const cx = (x + bw / 2).toFixed(1);
+    if (Number.isFinite(u)) { const h = u / scale; bars += `<rect class="ts-up" x="${x.toFixed(2)}" y="${(mid - h).toFixed(1)}" width="${bw.toFixed(2)}" height="${h.toFixed(1)}"><title>${esc(`${yearLabel(y)}${tail} · ${upLabel} ${num(u)}`)}</title></rect><text class="ts-value" x="${cx}" y="${(mid - h - 3).toFixed(1)}" text-anchor="middle" aria-hidden="true">${esc(num(u))}</text>`; }
+    if (Number.isFinite(d)) { const h = d / scale; bars += `<rect class="ts-down" x="${x.toFixed(2)}" y="${mid}" width="${bw.toFixed(2)}" height="${h.toFixed(1)}"><title>${esc(`${yearLabel(y)}${tail} · ${downLabel} ${num(d)}`)}</title></rect><text class="ts-value" x="${cx}" y="${(mid + h + 10).toFixed(1)}" text-anchor="middle" aria-hidden="true">${esc(num(d))}</text>`; }
+    ticks += `<text class="ts-label" x="${(x + bw / 2).toFixed(1)}" y="${H - 1}" text-anchor="middle">${esc(yearLabel(y) + (last ? '*' : ''))}</text>`;
+  });
+  const aria = L(`${upLabel}และ${downLabel}รายปี ${yearLabel(years[0])} ถึง ${yearLabel(years[n - 1])}${partial ? ` (${partial})` : ''}`,
+    `${upLabel} and ${downLabel} by year, ${yearLabel(years[0])} to ${yearLabel(years[n - 1])}${partial ? ` (${partial})` : ''}`);
   return `<svg class="ts-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" preserveAspectRatio="none">
 <line class="ts-axis" x1="0" x2="${W}" y1="${mid}" y2="${mid}"/>${bars}${ticks}</svg>`;
 }

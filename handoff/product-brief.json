@@ -2,8 +2,8 @@
   "schemaVersion": "1.0.0",
   "documentType": "product-brief",
   "productId": "citymeter-company",
-  "productVersion": "0.4.9",
-  "releaseTag": "20261213-r12",
+  "productVersion": "0.5.0",
+  "releaseTag": "20261213-r13",
   "updatedOn": "2026-12-13",
   "liveUrl": "https://montri-th.github.io/company/",
   "familyUrl": "https://citymeter.pages.dev/company/",
@@ -32,12 +32,13 @@
   ],
   "states": {
     "zero": "measured zero of the list (the list covers the whole country)",
-    "unassigned": "4,393 rows lack a subdistrict (company-r2 with the owner's move of 2026-12-13 10:56; 4,546 in company-r1, 152 placed by evidence in company-r2): 4,391 name a district only (4,390 old khwaeng names of Bang Na and Bang Bon, 1 in Phu Wiang), 1 a province only, 1 no province; kept, counted at the level they name"
+    "unassigned": "4,393 rows lack a subdistrict (company-r2 with the owner's move of 2026-12-13 10:56; 4,546 in company-r1, 152 placed by evidence in company-r2): 4,391 name a district only (4,390 old khwaeng names of Bang Na and Bang Bon, 1 in Phu Wiang), 1 a province only, 1 no province; kept, counted at the level they name",
+    "notFullyCounted": "a month the DBD files could not fully count (Nov 2026 dissolutions: 549 rows whose number could not be read) is blank in every district and province, never zero; the national total keeps DBD’s figure; a subdistrict’s partial year reads at least"
   },
   "provenance": {
     "dataset": "research.TH.company (company-r1)",
     "source": "Revenue Department, list of VAT registrants (data.rd.go.th vat_taxpayeraddress), file of 13 Nov 2026; DBD monthly event files and reports (data.go.th, opendata.dbd.go.th)",
-    "date": "13 Nov 2026 (VAT); Jan 2020–Nov 2026 (DBD monthly)",
+    "date": "13 Nov 2026 (VAT); Jan 2020–Nov 2026 (DBD monthly; by district and subdistrict from Jan 2022)",
     "boundary": "CityMETER production province, district and subdistrict outlines"
   },
   "nonMapReading": "the full list (table) of what the map shows, sorted, every row a link",
@@ -52,6 +53,7 @@
     "panel and table equal the sheet tab 30_AREA_SUMMARY for every area (8,441 areas, 0 differences at build)",
     "no horizontal scroll at 393 px",
     "English page without untranslated fixed text",
-    "a building or place opens in 3D drawn as the Office and Hospital demos draw a venue (family massing, x-ray, two-point camera): its research site’s buildings, the buildings inside an estate’s or a campus’s outline, the building its point falls in, else the nearest building, labelled as nearest"
+    "a building or place opens in 3D drawn as the Office and Hospital demos draw a venue (family massing, x-ray, two-point camera): its research site’s buildings, the buildings inside an estate’s or a campus’s outline, the building its point falls in, else the nearest building, labelled as nearest",
+    "DBD registrations and dissolutions: the event rows recounted equal tabs 50 and 51 in every cell (0 differences at build); every province from Jan 2022 equals its districts plus its events that name no district"
   ]
 }

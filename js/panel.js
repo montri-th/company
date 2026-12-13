@@ -8,8 +8,8 @@
 import {esc, num, pct, compact, tg} from './format.js';
 import {L, isEnglish, MEASURES, FORMS, PROVENANCE, SCOPE_NOTE, nameOf, unitWord} from './measures.js';
 import {rankOf, levelOf, areaKm2, valueOf, unitValue} from './model.js';
-import {birthsDeaths, stackedYears, barList, partsBar, monthLabel, yearLabel} from './charts.js';
-import {dateParts, formIndex} from './lists.js';
+import {birthsDeaths, birthsDeathsYears, stackedYears, barList, partsBar, monthLabel, yearLabel} from './charts.js';
+import {dateParts, formIndex, lastWindow} from './lists.js';
 
 export {esc, num};
 const EN = isEnglish();
@@ -76,16 +76,21 @@ function seriesBlocks(series, key) {
     const months = dbd.months.slice(first);
     dbdRec = {new: dbdRec.new.slice(first), closed: dbdRec.closed.slice(first)};
     const lastIdx = months.length - 1;
-    const recent = (arr, k) => arr.slice(Math.max(0, arr.length - k)).reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
-    const prev = (arr, k) => arr.slice(Math.max(0, arr.length - 2 * k), Math.max(0, arr.length - k)).reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
-    const n12 = recent(dbdRec.new, 12), p12 = prev(dbdRec.new, 12), c12 = recent(dbdRec.closed, 12);
-    const change = p12 ? (n12 - p12) / p12 * 100 : null;
-    const chart = birthsDeaths({months, up: dbdRec.new, down: dbdRec.closed, upLabel: L('จดทะเบียนใหม่', 'new registrations'), downLabel: L('จดทะเบียนเลิก', 'dissolutions')});
+    // 0.5.0: each 12-month window ends at the last month that was counted (a gap month is never added as zero)
+    const nw = lastWindow(dbdRec.new, 12), cw = lastWindow(dbdRec.closed, 12);
+    const change = nw.sum != null && nw.prev ? (nw.sum - nw.prev) / nw.prev * 100 : null;
+    const chart = birthsDeaths({months, up: dbdRec.new, down: dbdRec.closed, upLabel: L('จดทะเบียนใหม่', 'new registrations'), downLabel: L('จดทะเบียนเลิก', 'dissolutions'), gapLabel: L('นับไม่ครบ จึงเว้นว่าง', 'not fully counted, left blank')});
+    const figure = (w, th, en, extra = '') => (w.sum == null ? '' : `<span><strong class="data-number">${esc(num(w.sum))}</strong> ${esc(L(`${th} 12 เดือนถึง ${monthLabel(months[w.end])}`, `${en} in the 12 months to ${monthLabel(months[w.end])}`))}${extra}</span>`);
+    const unk = key ? (dbd.unknownProvince?.new || []).reduce((t, v, i) => t + (dbd.months[i] >= '2022-01' && Number.isFinite(v) ? v : 0), 0)
+      + (dbd.unknownProvince?.closed || []).reduce((t, v, i) => t + (dbd.months[i] >= '2022-01' && Number.isFinite(v) ? v : 0), 0) : 0;
+    const gaps = key ? (dbd.gaps || []) : [];
+    const gapTh = gaps.map(g => `${monthLabel(g.month)} รายการ${g.key === 'new' ? 'จดใหม่' : 'จดเลิก'} ${num(g.rows)} รายการอ่านเลขทะเบียนไม่ได้ จังหวัดจึงเว้นว่าง (ยอดประเทศยังนับ)`).join(' · ');
+    const gapEn = gaps.map(g => `${monthLabel(g.month)}: ${num(g.rows)} ${g.key === 'new' ? 'registration' : 'dissolution'} rows have a number that could not be read, so provinces are left blank (the national total counts them)`).join(' · ');
     out += section(L('นิติบุคคลจดใหม่และจดเลิก รายเดือน', 'New registrations and dissolutions, by month'),
       `<div class="co-legend"><span><i class="ts-up-key"></i>${esc(L('จดใหม่', 'New'))}</span><span><i class="ts-down-key"></i>${esc(L('จดเลิก', 'Dissolved'))}</span></div>${chart}
-<p class="co-figures"><span><strong class="data-number">${esc(num(n12))}</strong> ${esc(L('จดใหม่ 12 เดือนล่าสุด', 'new in the last 12 months'))}${change != null ? ` <span class="co-delta ${change >= 0 ? 'is-up' : 'is-down'} data-number">${esc(`${change >= 0 ? '+' : '−'}${Math.abs(change).toFixed(1)}%`)}</span>` : ''}</span><span><strong class="data-number">${esc(num(c12))}</strong> ${esc(L('จดเลิก 12 เดือนล่าสุด', 'dissolved in the last 12 months'))}</span></p>`,
-      esc(key ? L(`กรมพัฒนาธุรกิจการค้า ไฟล์รายการจดทะเบียนรายเดือน ${monthLabel(months[0])}–${monthLabel(months[lastIdx])} ตามจังหวัดที่ตั้งสำนักงานใหญ่ตอนจด (ตั้งแต่ 2565 รายการราว 1–2% ต่อเดือนระบุจังหวัดไม่ได้ จึงอยู่ในยอดประเทศเท่านั้น) · % เทียบ 12 เดือนก่อนหน้า`,
-        `Department of Business Development monthly event files, ${monthLabel(months[0])}–${monthLabel(months[lastIdx])}, by the head-office province at registration (from 2022 about 1–2% of events a month have no province and are in the national total only) · % against the 12 months before`)
+<p class="co-figures">${figure(nw, 'จดใหม่', 'new', change != null ? ` <span class="co-delta ${change >= 0 ? 'is-up' : 'is-down'} data-number">${esc(`${change >= 0 ? '+' : '−'}${Math.abs(change).toFixed(1)}%`)}</span>` : '')}${figure(cw, 'จดเลิก', 'dissolved')}</p>`,
+      esc(key ? L(`กรมพัฒนาธุรกิจการค้า ไฟล์รายการจดทะเบียนรายเดือน ${monthLabel(months[0])}–${monthLabel(months[lastIdx])} ตามจังหวัดที่ตั้งสำนักงานใหญ่ตอนจด${unk ? ` (ตั้งแต่ 2565 มี ${num(unk)} รายการที่ระบุจังหวัดไม่ได้ อยู่ในยอดประเทศเท่านั้น)` : ''}${gapTh ? ` · ${gapTh}` : ''} · % เทียบ 12 เดือนก่อนหน้า`,
+        `Department of Business Development monthly event files, ${monthLabel(months[0])}–${monthLabel(months[lastIdx])}, by the head-office province at registration${unk ? ` (from 2022, ${num(unk)} events name no province and are in the national total only)` : ''}${gapEn ? ` · ${gapEn}` : ''} · % against the 12 months before`)
         : L(`กรมพัฒนาธุรกิจการค้า ยอดทั้งประเทศรายเดือน ${monthLabel(months[0])}–${monthLabel(months[lastIdx])} (ปี 2563–2564 จากรายงานที่ประกาศ) · % เทียบ 12 เดือนก่อนหน้า`,
         `Department of Business Development national monthly totals, ${monthLabel(months[0])}–${monthLabel(months[lastIdx])} (2020–2021 from its published reports) · % against the 12 months before`)));
   }
@@ -437,11 +442,56 @@ function listRow(c, r, {showArea = false, focusId = ''} = {}) {
 }
 export function listRows(c, rows, opts) { return rows.map(r => listRow(c, r, opts)).join(''); }
 
+/**
+ * DBD registrations and dissolutions of the open district (by month) or subdistrict (by year), 0.5.0 (js/lists.js#areaEvents).
+ * Owner 2026-12-13 21:05, VERBATIM: “นิติบุคคลสามารถแสดง timeseries ตามปีที่จดทะเบียนจัดตั้ง หรือ เลิกกิจการได้ด้วยมั้ย …”.
+ */
+export function eventsBlock(ev, key) {
+  const head = `<h4 class="co-area-h">${esc(L('นิติบุคคลจดตั้งใหม่และจดเลิกในพื้นที่นี้', 'Juristic persons registered and dissolved here'))}</h4>`;
+  if (!ev) return '';
+  if (ev.failed) return `${head}<p class="hint">${esc(L('โหลดข้อมูลจดตั้งและจดเลิกไม่สำเร็จ รายชื่อด้านล่างยังใช้ได้', 'The registrations and dissolutions did not load; the list below still works'))}</p>`;
+  const bkk = String(key).startsWith('10');
+  const dWord = L(bkk ? 'เขต' : 'อำเภอ', 'district'), sWord = L(bkk ? 'แขวง' : 'ตำบล', 'subdistrict');
+  const upLabel = L('จดตั้งใหม่', 'registered'), downLabel = L('จดเลิก', 'dissolved');
+  const legend = `<div class="co-legend"><span><i class="ts-up-key"></i>${esc(L('จดตั้งใหม่', 'Registered'))}</span><span><i class="ts-down-key"></i>${esc(L('จดเลิก', 'Dissolved'))}</span></div>`;
+  // a percentage of a small base misleads (1 against 2 is −50%): shown only when the earlier count is 20 or more
+  const delta = (a, b) => (b >= 20 ? (() => { const ch = (a - b) / b * 100; return ` <span class="co-delta ${ch >= 0 ? 'is-up' : 'is-down'} data-number">${esc(`${ch >= 0 ? '+' : '−'}${Math.abs(ch).toFixed(1)}%`)}</span>`; })() : '');
+  const notes = [L('ทุกนิติบุคคลที่จดทะเบียนตั้งหรือจดเลิกกับกรมพัฒนาธุรกิจการค้า ไม่เฉพาะที่จด VAT', 'Every juristic person registered or dissolved at the Department of Business Development, not only VAT registrants'),
+    L(`ไฟล์รายการรายเดือน ${monthLabel(ev.kind === 'month' ? ev.labels[0] : `${ev.labels[0]}-01`)}–${monthLabel(ev.last)} ตาม${ev.kind === 'month' ? dWord : sWord}ที่ตั้งสำนักงานใหญ่ที่เขียนในไฟล์ จับคู่ชื่อกับรหัสพื้นที่`,
+      `monthly event files, ${monthLabel(ev.kind === 'month' ? ev.labels[0] : `${ev.labels[0]}-01`)} to ${monthLabel(ev.last)}, by the head-office ${ev.kind === 'month' ? 'district' : 'subdistrict'} written in the file, matched by name to the area codes`)];
+  let chart, figures = '';
+  if (ev.kind === 'month') {
+    chart = birthsDeaths({months: ev.labels, up: ev.up, down: ev.down, upLabel, downLabel, height: 120, gapLabel: L('นับไม่ครบ จึงเว้นว่าง', 'not fully counted, left blank')});
+    const u = lastWindow(ev.up, 12), d = lastWindow(ev.down, 12);
+    const fig = (w, th, en, extra = '') => (w.sum == null ? '' : `<span><strong class="data-number">${esc(num(w.sum))}</strong> ${esc(L(`${th} 12 เดือนถึง ${monthLabel(ev.labels[w.end])}`, `${en} in the 12 months to ${monthLabel(ev.labels[w.end])}`))}${extra}</span>`);
+    figures = `${fig(u, 'จดตั้งใหม่', 'registered', u.sum != null ? delta(u.sum, u.prev) : '')}${fig(d, 'จดเลิก', 'dissolved')}`;
+    for (const g of ev.gaps) notes.push(L(`${monthLabel(g.month)} รายการ${g.event === 'registration' ? 'จดตั้ง' : 'จดเลิก'} ${num(g.rows)} รายการทั่วประเทศอ่านเลขทะเบียนไม่ได้ จึงเว้นว่าง`, `${monthLabel(g.month)}: ${num(g.rows)} ${g.event === 'registration' ? 'registration' : 'dissolution'} rows nationwide have a number that could not be read, so it is left blank`));
+    if (ev.notMatched) { const n = ev.notMatched.registration + ev.notMatched.dissolution; if (n) notes.push(L(`จังหวัดนี้มี ${num(n)} รายการที่ระบุ${dWord}ไม่ได้ อยู่ในยอดจังหวัดเท่านั้น`, `${num(n)} events in this province name no district and are in the province total only`)); }
+    if (u.sum != null && u.prev >= 20) notes.push(L('% เทียบ 12 เดือนก่อนหน้า', '% against the 12 months before'));
+  } else {
+    const partial = ev.partial ? L(`ม.ค.–${monthLabel(ev.partial)}`, `to ${monthLabel(ev.partial)}`) : '';
+    chart = birthsDeathsYears({years: ev.labels, up: ev.up, down: ev.down, upLabel, downLabel, partial});
+    const iFull = ev.labels.length - (ev.partial ? 2 : 1);
+    if (iFull >= 0) {
+      const y = yearLabel(ev.labels[iFull]);
+      figures = `<span><strong class="data-number">${esc(num(ev.up[iFull]))}</strong> ${esc(L(`จดตั้งใหม่ปี ${y}`, `registered in ${y}`))}${iFull > 0 ? delta(ev.up[iFull], ev.up[iFull - 1]) : ''}</span><span><strong class="data-number">${esc(num(ev.down[iFull]))}</strong> ${esc(L(`จดเลิกปี ${y}`, `dissolved in ${y}`))}</span>`;
+      if (iFull > 0 && ev.up[iFull - 1] >= 20) notes.push(L(`% เทียบปี ${yearLabel(ev.labels[iFull - 1])}`, `% against ${yearLabel(ev.labels[iFull - 1])}`));
+    }
+    if (ev.partial) {
+      const g = ev.gaps.filter(x => x.month.startsWith(ev.partial.slice(0, 4)));
+      notes.push(L(`* ปี ${yearLabel(ev.partial.slice(0, 4))} นับถึง ${monthLabel(ev.partial)}${g.length ? ` และ${g.map(x => `รายการ${x.event === 'registration' ? 'จดตั้ง' : 'จดเลิก'}ของ ${monthLabel(x.month)} ${num(x.rows)} รายการทั่วประเทศอ่านเลขไม่ได้ จึงนับได้อย่างน้อยเท่าที่แสดง`).join(' ')}` : ''}`,
+        `* ${yearLabel(ev.partial.slice(0, 4))} runs to ${monthLabel(ev.partial)}${g.length ? `; ${g.map(x => `${num(x.rows)} ${x.event === 'registration' ? 'registration' : 'dissolution'} rows of ${monthLabel(x.month)} nationwide could not be read, so it shows at least that many`).join('; ')}` : ''}`));
+    }
+    if (ev.notMatched) { const n = ev.notMatched.registration + ev.notMatched.dissolution; if (n) notes.push(L(`${dWord}นี้มี ${num(n)} รายการที่ระบุ${sWord}ไม่ได้ อยู่ในยอด${dWord}เท่านั้น`, `${num(n)} events in this district name no subdistrict and are in the district total only`)); }
+  }
+  return `${head}${legend}${chart}${figures ? `<p class="co-figures">${figures}</p>` : ''}<p class="hint">${esc(notes.join(' · '))}</p>`;
+}
+
 /** The area's series, tabs, filter, order and the first rows (model: js/app.js#areaModel). */
 export function areaListsBody(c, m) {
   const {series: s, view, ui, district} = m;
   const parts = [];
-  parts.push(`<div class="co-area-series"><h4 class="co-area-h">${esc(L('สำนักงานใหญ่และสาขาตามปีที่เริ่มจด VAT', 'Head offices and branches by the year VAT began'))}</h4>
+  parts.push(`<div class="co-area-series">${eventsBlock(m.events, m.key || '')}<h4 class="co-area-h">${esc(L('สำนักงานใหญ่และสาขาตามปีที่เริ่มจด VAT', 'Head offices and branches by the year VAT began'))}</h4>
 <div class="co-legend"><span><i class="ts-a-key"></i>${esc(L('สำนักงานใหญ่', 'Head offices'))}</span><span><i class="ts-b-key"></i>${esc(L('สาขา', 'Branches'))}</span></div>${stackedYears({years: s.vatYears, a: s.hq, b: s.br, aLabel: L('สำนักงานใหญ่', 'head offices'), bLabel: L('สาขา', 'branches')})}
 <p class="hint">${esc(L('วันที่กรมสรรพากรอนุมัติการจด VAT ของแต่ละแห่งที่ยังอยู่ในรายชื่อ ไฟล์ 13 พ.ย. 2569 (ปี 2535 รวมที่จดตั้งแต่เริ่มใช้ VAT) · ไม่มีวันจดเลิก VAT ในไฟล์นี้', 'The day the Revenue Department approved each VAT registration still on the list, file of 13 Nov 2026 (1992 includes those registered when VAT began) · this file has no VAT deregistration dates'))}</p>
 <h4 class="co-area-h">${esc(L('สำนักงานใหญ่ตามปีที่จดทะเบียนจัดตั้ง', 'Head offices by the year they were founded'))}</h4>
