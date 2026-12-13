@@ -1,9 +1,9 @@
 {
   "name": "citymeter-company",
-  "version": "0.4.9",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
-  "description": "CityMETER · Company — VAT-registered juristic persons by province, district and subdistrict (head offices, branches, all establishments), DBD monthly registrations and dissolutions, and multi-branch juristic persons; 2D or 3D columns, Thai and English",
+  "description": "CityMETER · Company — VAT-registered juristic persons by province, district and subdistrict (head offices, branches, all establishments), DBD monthly registrations and dissolutions (by district and subdistrict since 0.5.0), and multi-branch juristic persons; 2D or 3D columns, Thai and English",
   "engines": {
     "node": ">=20.0.0"
   },

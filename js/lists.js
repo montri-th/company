@@ -137,6 +137,46 @@ export function areaSeries(bundle, ks) {
   return {vatYears, hq, br, noVat, foundedYears, founded: fd, before, unknown};
 }
 
+/**
+ * DBD registrations and dissolutions of an area (0.5.0) from its province file data/events/<ABBR>.json (scripts/build/events.py):
+ * a district → one value a month (Jan 2022 to the last month of the files); a subdistrict → one a year (2022 to the year of
+ * the last month, `partial` when that month is not December). A month the files could not fully count stays a gap (null)
+ * and is listed in `gaps`; an area with no event in the files is zero (counted, none found). `notMatched` counts the events
+ * of the wider area that name no district (district view) or no subdistrict (subdistrict view): they are in the wider total only.
+ */
+export function areaEvents(file, key) {
+  if (!file || !Array.isArray(file.months) || !key || (key.length !== 4 && key.length !== 6)) return null;
+  const district = key.length === 4;
+  const gaps = (file.incomplete || []).map(g => ({month: g.month, event: g.event, rows: g.rowsNotCounted}));
+  const blank = n => [Array(n).fill(0), Array(n).fill(0)];
+  const sum = arr => arr.reduce((t, v) => t + (Number.isFinite(v) ? v : 0), 0);
+  if (district) {
+    const n = file.months.length;
+    const arr = file.d?.[key] || blank(n);
+    const up = arr[0].slice(), down = arr[1].slice();
+    for (const g of gaps) { const i = file.months.indexOf(g.month); if (i >= 0) (g.event === 'registration' ? up : down)[i] = null; }
+    const po = file.po;
+    return {kind: 'month', labels: file.months.slice(), up, down, gaps, last: file.months[n - 1],
+      notMatched: po ? {level: 'district', registration: sum(po[0]), dissolution: sum(po[1])} : null};
+  }
+  const years = (file.years || []).slice();
+  const arr = file.s?.[key] || blank(years.length);
+  const last = file.months[file.months.length - 1];
+  const dn = file.dn?.[key.slice(0, 4)];
+  return {kind: 'year', labels: years, up: arr[0].slice(), down: arr[1].slice(), gaps, last,
+    partial: last && !last.endsWith('-12') ? last : '',
+    notMatched: dn ? {level: 'subdistrict', registration: sum(dn[0]), dissolution: sum(dn[1])} : null};
+}
+
+/** The last `k` values that end at the last finite value: {sum, prev (the `k` before them, null when short), end index}. */
+export function lastWindow(arr, k) {
+  let end = arr.length - 1;
+  while (end >= 0 && !Number.isFinite(arr[end])) end--;
+  if (end < 0) return {sum: null, prev: null, end: -1};
+  const sumOf = (a, b) => { if (a < 0) return null; let t = 0; for (let i = a; i <= b; i++) { if (!Number.isFinite(arr[i])) return null; t += arr[i]; } return t; };
+  return {sum: sumOf(end - k + 1, end), prev: sumOf(end - 2 * k + 1, end - k), end};
+}
+
 /** The loader: meta, bundles, search and number files, each fetched once. */
 export function createListStore({fetchJSON, version = ''}) {
   const v = version ? `?v=${version}` : '';

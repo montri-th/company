@@ -64,3 +64,14 @@ then
 
 writes `data/lists/` (`DATA_METHOD.md` §10). Its gate: every subdistrict, district and province of the lists equals
 `data/index.json`; every juristic person is in the search once and has a bundle for its 13-digit number.
+
+## Registrations and dissolutions by area (0.5.0)
+
+From the company-r2 companion's CSV exports (never committed): 50_TS_DISTRICT_MONTHLY, 51_TS_SUBDISTRICT_YEARLY,
+52_TS_AREA_QA and the four parts of the event rows. Run after `series.py`, because it writes the province series of
+`data/series.json` from 2022:
+
+`python3 -I <repo>/scripts/build/events.py --district <tab 50.csv> --sub <tab 51.csv> --qa <tab 52.csv> --events <part1.csv> <part2.csv> <part3.csv> <part4.csv> --series <repo>/data/series.json --index <repo>/data/index.json --out <repo>/data/events --built-on YYYY-MM-DD --patch-series <repo>/data/series.json`
+
+writes `data/events/` (`DATA_METHOD.md` §11). It fails when the event rows recounted differ from tab 50 or 51 in any
+cell, a code falls outside its province or district, or the subdistricts of a district add up to more than the district.
