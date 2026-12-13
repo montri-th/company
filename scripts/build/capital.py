@@ -4,7 +4,9 @@ Owner 2026-12-13 00:47, VERBATIM: “เลือก (ก) หาทุนให
 14:10, VERBATIM: “ทำตามที่พี่แนะนำ” (a script on the owner's computer reads the DBD Open API for every juristic person).
 
 Input  --results  results.csv of citymeter-capital-crawl (header below; a juristic person read twice keeps its last row
-                  whose HTTP status is final: 200, 400 or 404; a 403 is DBD's throttle, never an answer — crawl v2.2)
+                  whose HTTP status is final: 200, 400 or 404; a 403 is DBD's throttle, never an answer — crawl v2.2;
+                  an HTTP 200 without a record is an answer only with status 1004 — 8888, from 22:50 on 13 Dec 2026,
+                  is DBD declining, never “not found” — crawl v2.4)
        --coded    the coded VAT table of the release (tab-separated: juristic id, branch, name, legal form, province,
                   district, subdistrict, …); a head office is branch 00000 and gives the juristic person its area
        --ids      ids.txt of the crawl (the 761,276 juristic persons asked for)
@@ -23,6 +25,16 @@ HEADER = ['juristic_id', 'http_status', 'found', 'register_capital_thb', 'paid_u
 HEADER_V21 = HEADER + ['name_en', 'tsic_code', 'address_no', 'building', 'floor', 'road', 'subdistrict_code']
 # 403 is DBD's throttle (13 Dec 2026: about 55 requests a minute, then 403 and dropped connections), never an answer
 FINAL = {'200', '400', '404'}
+# DBD's only "no such number" (status 1004); HTTP 200 with neither a record nor this code is no answer (crawl v2.4)
+NOT_FOUND_NOTE = 'status_1004'
+
+
+def is_answer(rec):
+    if rec['http_status'] not in FINAL:
+        return False
+    if rec['http_status'] == '200' and (rec['note'] == 'not_json' or (rec['found'] != '1' and rec['note'] != NOT_FOUND_NOTE)):
+        return False
+    return True
 # DBD statuses read as operating; any other status is kept out of the sum with its own name as the reason.
 OPERATING = {'ยังดำเนินกิจการอยู่', 'ฟื้นฟู', 'คืนสู่ทะเบียน'}
 QA_MIN_THB = 1000                 # tab 44_CAPITAL_QA: under 1,000 baht
@@ -44,7 +56,7 @@ def read_results(text):
             continue  # a row cut by a shutdown that the crawl repairs on its next start
         reads += 1
         rec = dict(zip(head, r))
-        if rec['http_status'] in FINAL:
+        if is_answer(rec):
             last[rec['juristic_id']] = rec
     return last, reads
 
@@ -158,7 +170,8 @@ def self_test():
         '0105500000002,200,1,1000000,250000,ร้าง,บริษัทจำกัด,2001-01-01,10,2026-12-14T06:02:00Z,',
         '0105500000003,200,1,300,300,ยังดำเนินกิจการอยู่,ห้างหุ้นส่วนจำกัด,2002-01-01,10,2026-12-14T06:03:00Z,',
         '0105500000004,404,0,,,,,,10,2026-12-14T06:04:00Z,no_record',
-        '0105500000005,200,1,2000000,2000000,ยังดำเนินกิจการอยู่,บริษัทจำกัด,2003-01-01,10,2026-12-14T06:05:00Z,']) + '\n'
+        '0105500000005,200,1,2000000,2000000,ยังดำเนินกิจการอยู่,บริษัทจำกัด,2003-01-01,10,2026-12-14T06:05:00Z,',
+        '0105500000006,200,0,,,,,,10,2026-12-14T06:06:00Z,status_8888']) + '\n'                # DBD declining: pending
     ids = ['0105500000001', '0105500000002', '0105500000003', '0105500000004', '0105500000005', '0105500000006']
     with tempfile.NamedTemporaryFile('w', suffix='.tsv', delete=False, encoding='utf-8') as fh:
         fh.write(coded)

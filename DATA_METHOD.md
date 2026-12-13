@@ -164,7 +164,8 @@ Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่�
   read yet. `complete` is true only when every juristic person asked for has a final row. Paid-up capital is read but
   never summed. Dry run on the 1,200 juristic persons of the pilot (Observed fact): 959 counted, 240 not operating (ร้าง
   187, เสร็จการชำระบัญชี 20, เลิก 17, ล้มละลาย 11, พิทักษ์ทรัพย์เด็ดขาด 5), 1 answered 403 (then read as not in DBD's registry; since crawl v2.2 a 403 is DBD's throttle and the number
-  is read again); `--self-test` checks the
+  is read again; since crawl v2.4 an HTTP 200 without a record is an answer only with status 1004 — from 22:50 on 13 Dec 2026
+  DBD answered status 8888 to every request, which crawl v2.2 had written as not found for 948 numbers, read again); `--self-test` checks the
   rules on a fixture.
 
 ## 10. Every establishment by area, a name search and founding years (0.4.8)
