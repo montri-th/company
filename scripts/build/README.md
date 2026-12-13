@@ -75,3 +75,14 @@ From the company-r2 companion's CSV exports (never committed): 50_TS_DISTRICT_MO
 
 writes `data/events/` (`DATA_METHOD.md` §11). It fails when the event rows recounted differ from tab 50 or 51 in any
 cell, a code falls outside its province or district, or the subdistricts of a district add up to more than the district.
+
+## Industries of the registrations (0.5.1)
+
+From the event rows v2 (task F of 2026-12-14: the 7 columns of the 0.5.0 parts plus `objective_code` and
+`registered_capital_thb`, five CSV parts in Drive, never committed). Run after `events.py`, because it checks its counts
+against `data/events`:
+
+`python3 -I <repo>/scripts/build/industry.py --events <part1.csv> <part2.csv> <part3.csv> <part4.csv> <part5.csv> --events-dir <repo>/data/events --index <repo>/data/index.json --out <repo>/data/industry --built-on YYYY-MM-DD`
+
+writes `data/industry/` (`DATA_METHOD.md` §12). It fails when a subdistrict-year, or a district-year without a blank
+month, differs from `data/events`, when an event repeats, or when a code falls outside its province or district.

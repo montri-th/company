@@ -1,6 +1,6 @@
 {
   "artifact": "CityMETER Company — a map (2D, or 3D columns) of VAT-registered juristic persons by province, district and subdistrict: head offices, branches and all establishments from the Revenue Department list of 13 Nov 2026, with DBD monthly registrations and dissolutions 2020–2026 and multi-branch juristic persons by province",
-  "productVersion": "0.5.0",
+  "productVersion": "0.5.1",
   "updatedOn": "2026-12-13",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",

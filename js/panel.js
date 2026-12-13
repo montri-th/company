@@ -487,11 +487,68 @@ export function eventsBlock(ev, key) {
   return `${head}${legend}${chart}${figures ? `<p class="co-figures">${figures}</p>` : ''}<p class="hint">${esc(notes.join(' · '))}</p>`;
 }
 
+/** TSIC 2552 sections, short names (the first 2 digits of the 5-digit objective code); X: no usable code. */
+export const TSIC = {
+  A: ['เกษตร ป่าไม้ และประมง', 'Agriculture, forestry and fishing'], B: ['เหมืองแร่และเหมืองหิน', 'Mining and quarrying'],
+  C: ['การผลิต', 'Manufacturing'], D: ['ไฟฟ้า ก๊าซ ไอน้ำ และปรับอากาศ', 'Electricity, gas, steam and air conditioning'],
+  E: ['น้ำประปา น้ำเสีย และของเสีย', 'Water supply, sewerage and waste'], F: ['ก่อสร้าง', 'Construction'],
+  G: ['ขายส่ง ขายปลีก และซ่อมยานยนต์', 'Wholesale, retail and vehicle repair'], H: ['ขนส่งและคลังสินค้า', 'Transport and storage'],
+  I: ['ที่พักและบริการอาหาร', 'Accommodation and food service'], J: ['ข้อมูลข่าวสารและการสื่อสาร', 'Information and communication'],
+  K: ['การเงินและการประกันภัย', 'Finance and insurance'], L: ['อสังหาริมทรัพย์', 'Real estate'],
+  M: ['วิชาชีพ วิทยาศาสตร์ และวิชาการ', 'Professional, scientific and technical'], N: ['บริหารและบริการสนับสนุน', 'Administrative and support services'],
+  O: ['บริหารราชการและป้องกันประเทศ', 'Public administration and defence'], P: ['การศึกษา', 'Education'],
+  Q: ['สุขภาพและสังคมสงเคราะห์', 'Health and social work'], R: ['ศิลปะ บันเทิง และนันทนาการ', 'Arts, entertainment and recreation'],
+  S: ['บริการด้านอื่น ๆ', 'Other services'], T: ['การจ้างงานในครัวเรือน', 'Households as employers'],
+  U: ['องค์การระหว่างประเทศ', 'Extraterritorial organisations'], X: ['ระบุหมวดไม่ได้', 'No industry code'],
+};
+const millionBaht = k => num(k / 1000, k < 100000 ? 1 : 0);
+
+/** Industries of the registrations and dissolutions of one year (0.5.1): year buttons, a table of the sections (the 8 with
+ * the most registrations, the rest together, those without a code apart) and the registered capital of the year. */
+export function industryBlock(ind, ui = {}) {
+  const head = `<h4 class="co-area-h">${esc(L('ประเภทธุรกิจที่จดตั้งใหม่และจดเลิก', 'Industries of the registrations and dissolutions'))}</h4>`;
+  if (!ind) return '';
+  if (ind.failed) return `${head}<p class="hint">${esc(L('โหลดประเภทธุรกิจไม่สำเร็จ ส่วนอื่นยังใช้ได้', 'The industries did not load; the rest still works'))}</p>`;
+  const n = ind.years.length;
+  if (!n) return '';
+  const sel = ind.years.includes(Number(ui.indYear)) ? Number(ui.indYear) : ind.years[n - 1];
+  const j = ind.years.indexOf(sel);
+  const partialYear = ind.partial ? Number(ind.partial.slice(0, 4)) : 0;
+  const star = y => (y === partialYear ? '*' : '');
+  const yl = y => `${yearLabel(y)}${star(y)}`;
+  const buttons = ind.years.map(y => `<button type="button" class="co-tab" data-action="ind-year" data-id="${y}" aria-pressed="${y === sel}">${esc(yl(y))}</button>`).join('');
+  const all = ind.rows.map(r => ({s: r.s, reg: r.reg[j] || 0, diss: r.diss[j] || 0})).filter(r => r.reg || r.diss);
+  const known = all.filter(r => r.s !== 'X').sort((a, b) => b.reg - a.reg || b.diss - a.diss || a.s.localeCompare(b.s));
+  const noCode = all.find(r => r.s === 'X');
+  const top = known.slice(0, 8), rest = known.slice(8);
+  const totReg = all.reduce((t, r) => t + r.reg, 0), totDiss = all.reduce((t, r) => t + r.diss, 0);
+  const max = Math.max(1, ...all.map(r => Math.max(r.reg, r.diss)));
+  const bar = (v, cls) => `<span class="co-ind-bar ${cls}" style="width:${(v / max * 100).toFixed(1)}%"></span>`;
+  const row = (label, reg, diss, extra = '') => `<tr${extra}><th scope="row"><span class="co-ind-name">${esc(label)}</span><span class="co-ind-bars" aria-hidden="true">${bar(reg, 'ts-up')}${bar(diss, 'ts-down')}</span></th><td class="num data-number">${esc(num(reg))}</td><td class="num data-number">${esc(num(diss))}</td></tr>`;
+  const rowsHtml = top.map(r => row(L(TSIC[r.s][0], TSIC[r.s][1]), r.reg, r.diss));
+  if (rest.length) rowsHtml.push(row(L(`อื่น ๆ ${num(rest.length)} หมวด`, `${num(rest.length)} other sections`), rest.reduce((t, r) => t + r.reg, 0), rest.reduce((t, r) => t + r.diss, 0), ' class="co-ind-rest"'));
+  if (noCode) rowsHtml.push(row(L(TSIC.X[0], TSIC.X[1]), noCode.reg, noCode.diss, ' class="co-ind-rest"'));
+  const notes = [L('หมวดใหญ่ TSIC 2552 จากรหัสวัตถุประสงค์ 5 หลักในไฟล์รายเดือนของกรมพัฒนาธุรกิจการค้า (รหัสที่เหลือ 4 หลักเติมเลข 0 ข้างหน้า)', 'TSIC 2552 sections from the 5-digit objective code in the DBD monthly files (a code left with 4 digits gets its leading 0 back)'),
+    L('ทุนจดทะเบียนตามที่จดในไฟล์ ไม่ใช่เงินลงทุนจริง', 'capital as registered in the file, not money invested')];
+  if (sel === partialYear) {
+    const g = ind.gaps.filter(x => x.month.startsWith(String(sel)));
+    notes.push(L(`* ปี ${yearLabel(sel)} นับถึง ${monthLabel(ind.partial)}${g.length ? ` และ${g.map(x => `รายการ${x.event === 'registration' ? 'จดตั้ง' : 'จดเลิก'}ของ ${monthLabel(x.month)} ${num(x.rows)} รายการทั่วประเทศอ่านเลขไม่ได้ จึงนับได้อย่างน้อยเท่าที่แสดง`).join(' ')}` : ''}`,
+      `* ${sel} runs to ${monthLabel(ind.partial)}${g.length ? `; ${g.map(x => `${num(x.rows)} ${x.event === 'registration' ? 'registration' : 'dissolution'} rows of ${monthLabel(x.month)} nationwide could not be read, so it shows at least that many`).join('; ')}` : ''}`));
+  }
+  const capLine = ind.cap ? `<p class="co-figures"><span><strong class="data-number">${esc(millionBaht(ind.cap.reg[j]))}</strong> ${esc(L(`ล้านบาท ทุนจดทะเบียนรวมของรายที่จดตั้งใหม่ปี ${yl(sel)}`, `million baht: registered capital of those registered in ${yl(sel)}`))}</span><span><strong class="data-number">${esc(millionBaht(ind.cap.diss[j]))}</strong> ${esc(L('ล้านบาท ของรายที่จดเลิก', 'million baht: of those dissolved'))}</span></p>` : '';
+  const table = all.length ? `<table class="co-ind"><caption class="sr-only">${esc(L(`นิติบุคคลที่จดตั้งใหม่และจดเลิกปี ${yl(sel)} แยกตามหมวดธุรกิจ`, `Juristic persons registered and dissolved in ${yl(sel)} by industry`))}</caption>
+<thead><tr><th scope="col">${esc(L('หมวดธุรกิจ', 'Industry'))}</th><th scope="col" class="num">${esc(L('จดตั้งใหม่', 'Registered'))}</th><th scope="col" class="num">${esc(L('จดเลิก', 'Dissolved'))}</th></tr></thead>
+<tbody>${rowsHtml.join('')}</tbody>
+<tfoot><tr><th scope="row">${esc(L('รวม', 'Total'))}</th><td class="num data-number">${esc(num(totReg))}</td><td class="num data-number">${esc(num(totDiss))}</td></tr></tfoot></table>`
+    : `<p class="hint">${esc(L(`ไฟล์ของกรมพัฒนาธุรกิจการค้าไม่มีการจดตั้งหรือจดเลิกในพื้นที่นี้ปี ${yl(sel)}`, `The DBD files have no registration or dissolution here in ${yl(sel)}`))}</p>`;
+  return `${head}<div class="co-tabs co-year-tabs" role="group" aria-label="${esc(L('เลือกปีของประเภทธุรกิจ', 'Choose the year of the industries'))}">${buttons}</div>${table}${capLine}<p class="hint">${esc(notes.join(' · '))}</p>`;
+}
+
 /** The area's series, tabs, filter, order and the first rows (model: js/app.js#areaModel). */
 export function areaListsBody(c, m) {
   const {series: s, view, ui, district} = m;
   const parts = [];
-  parts.push(`<div class="co-area-series">${eventsBlock(m.events, m.key || '')}<h4 class="co-area-h">${esc(L('สำนักงานใหญ่และสาขาตามปีที่เริ่มจด VAT', 'Head offices and branches by the year VAT began'))}</h4>
+  parts.push(`<div class="co-area-series">${eventsBlock(m.events, m.key || '')}${industryBlock(m.industry, ui)}<h4 class="co-area-h">${esc(L('สำนักงานใหญ่และสาขาตามปีที่เริ่มจด VAT', 'Head offices and branches by the year VAT began'))}</h4>
 <div class="co-legend"><span><i class="ts-a-key"></i>${esc(L('สำนักงานใหญ่', 'Head offices'))}</span><span><i class="ts-b-key"></i>${esc(L('สาขา', 'Branches'))}</span></div>${stackedYears({years: s.vatYears, a: s.hq, b: s.br, aLabel: L('สำนักงานใหญ่', 'head offices'), bLabel: L('สาขา', 'branches')})}
 <p class="hint">${esc(L('วันที่กรมสรรพากรอนุมัติการจด VAT ของแต่ละแห่งที่ยังอยู่ในรายชื่อ ไฟล์ 13 พ.ย. 2569 (ปี 2535 รวมที่จดตั้งแต่เริ่มใช้ VAT) · ไม่มีวันจดเลิก VAT ในไฟล์นี้', 'The day the Revenue Department approved each VAT registration still on the list, file of 13 Nov 2026 (1992 includes those registered when VAT began) · this file has no VAT deregistration dates'))}</p>
 <h4 class="co-area-h">${esc(L('สำนักงานใหญ่ตามปีที่จดทะเบียนจัดตั้ง', 'Head offices by the year they were founded'))}</h4>
