@@ -140,16 +140,21 @@ Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่�
   answering 429; resumable). Its `results.csv` is not committed. Version 2.1 (13 Dec 2026, before the first run) keeps
   seven more fields of the same answer: the English name, the business objective (TSIC code) and the head office's
   address number, building, floor, road and subdistrict code — for English names and search, and for linking head
-  offices to buildings; the loader reads files of either version.
+  offices to buildings; the loader reads files of either version. Version 2.2 (13 Dec 2026 22:15, after the first 20
+  minutes on the owner's computer): DBD answered about 55 requests a minute and then 403 or dropped connections until
+  it rested (95 records, 78 answers 403 and 51 dropped connections in the first 237 calls); a 403 is now a throttle,
+  never an answer — the script rests 3 minutes (doubling to 30), reads the number again and keeps at least 1.5 s between
+  requests (13–15 days in all).
 - **Loader** (prepared 2026-12-13, release 0.4.8; nothing on the page yet): `scripts/build/capital.py` keeps each juristic
-  person's last final row (HTTP 200, 400, 403 or 404), sums the registered capital of head offices by the head office's
-  province, district and subdistrict, and counts every head office it leaves out by reason: no DBD record, not in DBD's
-  registry (403), not operating (the DBD status, kept by name: ร้าง, เลิก, เสร็จการชำระบัญชี, ล้มละลาย, พิทักษ์ทรัพย์เด็ดขาด …;
+  person's last final row (HTTP 200, 400 or 404; a 403 is DBD's throttle, read again — crawl v2.2), sums the registered capital of head offices by the head office's
+  province, district and subdistrict, and counts every head office it leaves out by reason: no DBD record, not
+  operating (the DBD status, kept by name: ร้าง, เลิก, เสร็จการชำระบัญชี, ล้มละลาย, พิทักษ์ทรัพย์เด็ดขาด …;
   operating = ยังดำเนินกิจการอยู่, ฟื้นฟู, คืนสู่ทะเบียน — to confirm with the owner before the measure is shown), a QA flag
   (under 1,000 baht; a partnership above 1,000 million; above ten times the 99.9th percentile of its legal form), or not
   read yet. `complete` is true only when every juristic person asked for has a final row. Paid-up capital is read but
   never summed. Dry run on the 1,200 juristic persons of the pilot (Observed fact): 959 counted, 240 not operating (ร้าง
-  187, เสร็จการชำระบัญชี 20, เลิก 17, ล้มละลาย 11, พิทักษ์ทรัพย์เด็ดขาด 5), 1 not in DBD's registry; `--self-test` checks the
+  187, เสร็จการชำระบัญชี 20, เลิก 17, ล้มละลาย 11, พิทักษ์ทรัพย์เด็ดขาด 5), 1 answered 403 (then read as not in DBD's registry; since crawl v2.2 a 403 is DBD's throttle and the number
+  is read again); `--self-test` checks the
   rules on a fixture.
 
 ## 10. Every establishment by area, a name search and founding years (0.4.8)

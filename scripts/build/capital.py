@@ -4,7 +4,7 @@ Owner 2026-12-13 00:47, VERBATIM: “เลือก (ก) หาทุนให
 14:10, VERBATIM: “ทำตามที่พี่แนะนำ” (a script on the owner's computer reads the DBD Open API for every juristic person).
 
 Input  --results  results.csv of citymeter-capital-crawl (header below; a juristic person read twice keeps its last row
-                  whose HTTP status is final: 200, 400, 403 or 404)
+                  whose HTTP status is final: 200, 400 or 404; a 403 is DBD's throttle, never an answer — crawl v2.2)
        --coded    the coded VAT table of the release (tab-separated: juristic id, branch, name, legal form, province,
                   district, subdistrict, …); a head office is branch 00000 and gives the juristic person its area
        --ids      ids.txt of the crawl (the 761,276 juristic persons asked for)
@@ -21,7 +21,8 @@ HEADER = ['juristic_id', 'http_status', 'found', 'register_capital_thb', 'paid_u
           'register_date', 'response_ms', 'fetched_at', 'note']
 # crawl v2.1 (2026-12-13 21:30) keeps seven more columns of the same answer after `note`; v2 files keep 11 columns
 HEADER_V21 = HEADER + ['name_en', 'tsic_code', 'address_no', 'building', 'floor', 'road', 'subdistrict_code']
-FINAL = {'200', '400', '403', '404'}
+# 403 is DBD's throttle (13 Dec 2026: about 55 requests a minute, then 403 and dropped connections), never an answer
+FINAL = {'200', '400', '404'}
 # DBD statuses read as operating; any other status is kept out of the sum with its own name as the reason.
 OPERATING = {'ยังดำเนินกิจการอยู่', 'ฟื้นฟู', 'คืนสู่ทะเบียน'}
 QA_MIN_THB = 1000                 # tab 44_CAPITAL_QA: under 1,000 baht
@@ -63,8 +64,6 @@ def read_coded(path):
 def capital_of(rec):
     if rec is None:
         return None, 'pending'
-    if rec['http_status'] == '403':
-        return None, 'not_in_dbd_registry'
     if rec['http_status'] in ('400', '404') or rec['found'] != '1':
         return None, 'no_dbd_record'
     if rec['status_th'] not in OPERATING:
