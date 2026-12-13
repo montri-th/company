@@ -39,10 +39,14 @@ export const FORMS = Object.freeze([
   {key: 'limited_partnership', th: 'ห้างหุ้นส่วนจำกัด', en: 'Limited partnerships', series: 3},
   {key: 'registered_ordinary_partnership', th: 'ห้างหุ้นส่วนสามัญนิติบุคคล', en: 'Registered ordinary partnerships', series: 4},
 ]);
+/** 0.5.2 (company-r5): VAT registrants outside the four DBD forms — RD-assigned numbers (joint ventures, cooperatives,
+ * state enterprises, government units, associations, foundations, unregistered partnerships and groups of persons),
+ * foreign branches; counted apart, never inside a DBD form. */
+export const OTHER_FORM = Object.freeze({key: 'other', th: 'อื่น ๆ (ไม่ใช่ 4 รูปแบบของกรมพัฒนาธุรกิจการค้า)', en: 'Others (not one of the four DBD forms)', series: 5});
 
 /** The four parts of every provenance line (dataset · source · date · boundary). */
 export const PROVENANCE = Object.freeze({
-  dataset: () => L('research.TH.company · ทะเบียนวิจัย CityMETER Company (รุ่น company-r4)', 'research.TH.company · CityMETER Company research sheet (release company-r4)'),
+  dataset: () => L('research.TH.company · ทะเบียนวิจัย CityMETER Company (รุ่น company-r5)', 'research.TH.company · CityMETER Company research sheet (release company-r5)'),
   source: () => L('กรมสรรพากร · รายชื่อผู้ประกอบการจดทะเบียนภาษีมูลค่าเพิ่ม (data.rd.go.th)', 'Revenue Department · list of VAT registrants (data.rd.go.th)'),
   date: () => L('ไฟล์ 13 พ.ย. 2569', 'file of 13 Nov 2026'),
   boundary: () => L('ขอบจังหวัด อำเภอ/เขต ตำบล/แขวงของ CityMETER', 'CityMETER province, district and subdistrict outlines'),

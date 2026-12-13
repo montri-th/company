@@ -12,7 +12,7 @@ in the shards (the sheet keeps juristic legal forms only).
 
 | Gate | Result |
 | :-- | :-- |
-| Rows | Since 0.5.2 (company-r4): 1,030,371 establishments · 761,285 juristic persons · 761,271 head offices · 269,100 branches · 14 juristic persons without a head-office row (company-r1: 1,027,302 · 761,276 · 761,262 · 266,040; §13) |
+| Rows | Since 0.5.2 (company-r5): 1,047,140 establishments · 773,315 entities (761,285 juristic persons of the four DBD forms with 9 banks, §13; 12,030 other VAT registrants, §14) · 773,301 head offices · 273,839 branches · 14 juristic persons without a head-office row (company-r1: 1,027,302 · 761,276 · 761,262 · 266,040) |
 | Keys | every 13-digit number passes its check digit; branch numbers are 5 digits; no number–branch pair repeats |
 | Areas | the sheet's own codes: district 1,027,300 rows; subdistrict 1,022,756 rows (exact 1,022,537 + manual 219: the spelling ศรีษะทอง → ศีรษะทอง) |
 | Unassigned | Since release 0.4.9 (company-r2 with the owner's move of 2026-12-13 10:56): 4,393 rows lack a subdistrict (4,546 in company-r1, mostly old khwaeng names of Bang Bon and Bang Na that were split; 152 placed by evidence and 1 moved on the owner's decision, below): 4,391 name a district only (4,390 old khwaeng of Bang Na and Bang Bon, 1 in Phu Wiang) — counted in the district and province, never guessed into a khwaeng; 1 names a province only (Chon Buri); 1 names no province (0105569079237/00000; in the national total only) |
@@ -51,7 +51,7 @@ label, the panel and the table.
 
 ## 6. Juristic persons
 
-`data/companies.json`: the 1,868 juristic persons with ten or more establishments (the sheet's 34_MULTI_BRANCH 1,860, and since 0.5.2 eight banks, §13), with
+`data/companies.json`: the 1,924 entities with ten or more establishments (the sheet's 34_MULTI_BRANCH 1,860, and since 0.5.2 eight banks, §13, and 56 others, §14), with
 their establishments per province. Top lists in the panel (head offices with the most establishments, juristic persons
 with the most branches in an area) are computed from the same shards. Since 0.4.8 every one of the 761,276 can be
 searched and every establishment is listed in its district and subdistrict (§10); the 1,860 keep their national view.
@@ -300,9 +300,8 @@ Claude asked on 2026-12-14 at 00:43, VERBATIM: “ให้พี่เติม
 - **Areas**: each row takes the codes the release already gives the same RD province–district–subdistrict names (the
   majority where a name triple carries more than one code: 5 triples); 3,064 rows reach a subdistrict, 5 the district only
   (Bang Na 1047: 3, Bang Bon 1050: 2 — old khwaeng names, as §2). `unassigned.subdistrict` 4,393 → 4,398.
-- **Left out until the owner decides**: 11 establishments of 9 foreign bank branches (numbers starting 0100; not one of
-  the four forms the page counts), the RD-assigned numbers 0992 (groups of persons and ordinary partnerships), 0993
-  (juristic persons) and 0994 (payers of income) as ChatGPT read them in the RD manual, and associations and chambers.
+- **Then added** (§14): 11 establishments of 9 foreign bank branches (numbers starting 0100; not one of the four forms),
+  the RD-assigned numbers 0992–0994, associations and others.
 - **Gate**: the recount of the r4 coded table equals the companion's 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 after
   ChatGPT added the same rows (tab 56_VAT_ADDED_R4); before the addition the recount of company-r3 equalled both tabs
   (fingerprints of 8,349 and 33,871 non-empty rows). The VAT series of `data/series.json` is recounted from the same table
@@ -312,4 +311,35 @@ Claude asked on 2026-12-14 at 00:43, VERBATIM: “ให้พี่เติม
   1,448 → 1,457; juristic persons with ten or more establishments 1,860 → 1,868; the banks appear in the lists, the search
   and the top branch lists of their areas. The registered capital crawl lists the 9 numbers at the end of `ids.txt`
   (761,285).
+
+## 14. VAT registrants outside the four DBD forms (0.5.2, company-r5)
+
+Claude asked on 2026-12-14 at about 01:25, VERBATIM: “จะเติมกลุ่มเหล่านี้ด้วยไหม: สาขาธนาคารต่างประเทศ 11 แห่ง · เลขที่กรมสรรพากรออกเอง 0992–0994 (ข้อมูลของ ChatGPT บอกว่า 0993 เป็นนิติบุคคล แต่ 0992 กับ 0994 ไม่ใช่) · สมาคมและหอการค้า” — owner at 01:41, VERBATIM: “เติม”
+
+- **Candidates** (Observed fact): the 17,230 keys of the same RD files that company-r4 lacks (13 digits starting 0, not
+  0991 — foreigners, natural persons, never in); every number passes its check digit.
+- **People's names stay out** (the standing rule: no natural person is stored or published): a personal title or rank
+  as a word (นาย, นาง, นางสาว, น.ส., ด.ช., ด.ญ., จ.ส.อ. and the like, MR, MRS, MISS, MS; not นายจ้าง, นายหน้า, นายทุน,
+  นายทะเบียน, นายกสมาคม, นายกเทศมนตรี, นายอำเภอ, นายช่าง) 295 rows; a married couple (คู่สมรส) 99; in 0992 two or more
+  names joined by “และ” (not community enterprises, groups or cooperatives) 65; no name 2. A rule on words cannot find a
+  person's name written without a title, so the page shows no name for unregistered partnerships and groups of persons
+  (0992 names starting ห้างหุ้นส่วนสามัญ or คณะบุคคล: 4,603 rows read “ห้างหุ้นส่วนสามัญ (ไม่แสดงชื่อ)” or “คณะบุคคล
+  (ไม่แสดงชื่อ)” in the lists, and the search does not find them by name); the sheet keeps the registered name.
+- **Added**: 16,769 establishments of 12,030 entities (each with its head-office row): 0994 5,941 (cooperatives, state
+  enterprises such as PEA 1,008, TOT 624, SRT 462, PWA 249, government units, trusts), 0993 5,270 (joint ventures 4,069,
+  associations 416, foundations 187, foreign companies, the Islamic Bank 83, the Federation of Thai Industries 51,
+  airlines), 0992 4,895 (unregistered partnerships 3,442, groups of persons 1,162, community enterprises 237), others 652
+  (associations, chambers, foreign companies) and 11 foreign bank branches.
+- **Form**: “other — not one of the four DBD forms”, except 141 rows of other prefixes whose 4th digit is a DBD type
+  (5, 7, 3, 2) and whose name starts with that form's word: company_limited 126, limited_partnership 13,
+  public_company_limited 2. The page's legal-form bar shows the others apart (11,904 head offices nationally); a card of
+  such an entity reads “ผู้ประกอบการที่จด VAT · อื่น ๆ”, not “นิติบุคคล”; the list keeps the whole name (f 14).
+- **Areas**: as §13 on the company-r4 rows: 16,536 to a subdistrict, 111 to a district by the three names, 8 to a district
+  by the province and district names, 114 with no address in the file (and no VAT date) in the national total only.
+  `unassigned` = province 115, district 116, subdistrict 4,631.
+- **Gate**: the recount of the r5 coded table equals the companion's 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 after
+  ChatGPT added the same rows (tab 57_VAT_ADDED_R5); the VAT series is recounted (`vat_series.py`, base company-r4;
+  115 rows without a VAT date stay out).
+- **Limits**: the RD files list VAT registrants still registered on 13 Nov 2026; a state enterprise or a cooperative
+  counts each VAT branch, which is not a count of offices open to the public; these entities have no DBD founding year.
 

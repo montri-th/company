@@ -14,7 +14,7 @@ Thai and English (`?lang=en`).
 - 0.3.0: 341 buildings and places with 40_BUILDING_LINKS_R2 (hospitals, hotels, industrial estates, factories, universities, schools, a government office); registered capital tried and held (`DATA_METHOD.md` §9)
 - 0.4.0: places drawn as the Office and Hospital demos draw a venue — the family's 3D buildings, the place in the active-layer colour, research sites as their buildings, industrial estates and campuses as the buildings inside their outline; 342 places
 - 0.4.3: OpenStreetMap buildings first (parts and podiums included), CityMETER Building V4 only where OpenStreetMap has none — the Shopping Center demo's rule
-- 0.5.2: company-r4 — the 3,069 establishments of the 9 Thai public banks that the first name rule left out now count in their areas (`DATA_METHOD.md` §13)
+- 0.5.2: company-r5 — the 3,069 establishments of the 9 Thai public banks that the first name rule left out, and 16,769 VAT registrants outside the four DBD forms that are not natural persons, now count in their areas (`DATA_METHOD.md` §13–14)
 - 0.5.1: the same registrations and dissolutions by industry (TSIC section) for any year 2022–2026, with the registered capital of the year (`data/industry/`, `DATA_METHOD.md` §12)
 - 0.5.0: DBD registrations and dissolutions of every juristic person by district (monthly) and subdistrict (yearly), and the province series from 2022 rebuilt from the same files — five provinces had read zero (`data/events/`, `DATA_METHOD.md` §11)
 - 0.4.9: the Khok Kwang row counted in ต.โคกกว้าง 380803 of อ.บุ่งคล้า on the owner's decision, after Yolk 1.6.67 carried the same areas
