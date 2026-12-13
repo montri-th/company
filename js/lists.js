@@ -168,6 +168,21 @@ export function areaEvents(file, key) {
     notMatched: dn ? {level: 'subdistrict', registration: sum(dn[0]), dissolution: sum(dn[1])} : null};
 }
 
+/** DBD registrations and dissolutions of a district or a subdistrict by TSIC section and year, with the registered capital
+ * of each year (data/industry/<ABBR>.json, one file a province, 0.5.1): {years, partial, gaps, rows: [{s, reg, diss}],
+ * cap: {reg, diss} in thousand baht or null}. Null for a key of another length or a file of another shape. */
+export function areaIndustry(file, key) {
+  if (!file || !Array.isArray(file.years) || !Array.isArray(file.sections) || !key || (key.length !== 4 && key.length !== 6)) return null;
+  const n = file.years.length;
+  const district = key.length === 4;
+  const raw = (district ? file.d : file.s)?.[key] || [];
+  const cap = (district ? file.dc : file.sc)?.[key] || null;
+  return {years: file.years.slice(), partial: file.partial || '',
+    gaps: (file.incomplete || []).map(g => ({month: g.month, event: g.event, rows: g.rowsNotCounted})),
+    rows: raw.map(r => ({s: file.sections[r[0]], reg: r.slice(1, 1 + n), diss: r.slice(1 + n, 1 + 2 * n)})),
+    cap: cap ? {reg: cap.slice(0, n), diss: cap.slice(n, 2 * n)} : null};
+}
+
 /** The last `k` values that end at the last finite value: {sum, prev (the `k` before them, null when short), end index}. */
 export function lastWindow(arr, k) {
   let end = arr.length - 1;

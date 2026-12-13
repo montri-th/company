@@ -2,8 +2,8 @@
   "schemaVersion": "1.0.0",
   "documentType": "product-brief",
   "productId": "citymeter-company",
-  "productVersion": "0.5.0",
-  "releaseTag": "20261213-r13",
+  "productVersion": "0.5.1",
+  "releaseTag": "20261214-r14",
   "updatedOn": "2026-12-13",
   "liveUrl": "https://montri-th.github.io/company/",
   "familyUrl": "https://citymeter.pages.dev/company/",
@@ -54,6 +54,7 @@
     "no horizontal scroll at 393 px",
     "English page without untranslated fixed text",
     "a building or place opens in 3D drawn as the Office and Hospital demos draw a venue (family massing, x-ray, two-point camera): its research site’s buildings, the buildings inside an estate’s or a campus’s outline, the building its point falls in, else the nearest building, labelled as nearest",
-    "DBD registrations and dissolutions: the event rows recounted equal tabs 50 and 51 in every cell (0 differences at build); every province from Jan 2022 equals its districts plus its events that name no district"
+    "DBD registrations and dissolutions: the event rows recounted equal tabs 50 and 51 in every cell (0 differences at build); every province from Jan 2022 equals its districts plus its events that name no district",
+    "industries of the registrations (0.5.1): every subdistrict-year and every district-year without a blank month adds up over the TSIC sections to the counts of data/events (0 differences at build); a 4-digit objective code gets its leading 0 back (5,456 rows); 37 rows without a usable code show apart, never in a section"
   ]
 }

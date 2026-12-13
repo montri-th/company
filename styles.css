@@ -1137,6 +1137,22 @@ button.bar-row:focus-visible { outline: 3px solid var(--interaction-focus-ring);
 
 /* 0.4.8 · every establishment of an area, the name search's juristic person, founding years (data/lists) */
 .co-area-h { font-size: 13px; line-height: 1.45; font-weight: 600; margin: 14px 0 2px; }
+/* 0.5.1 industries of the registrations: a narrow table that fits the panel (the data table's 820 px minimum does not apply) */
+.co-year-tabs .co-tab { min-height: 32px; padding: 4px 10px; }
+table.co-ind { min-width: 0; width: 100%; font-size: 12px; margin: 2px 0 6px; table-layout: fixed; }
+.co-ind th, .co-ind td { padding: 5px 4px; border-bottom: 1px solid var(--border-hairline); vertical-align: top; }
+.co-ind th { position: static; z-index: auto; white-space: normal; background: transparent; text-align: left; }
+.co-ind thead th { font-weight: 600; color: var(--text-secondary); font-size: 11.5px; }
+.co-ind thead th:first-child { width: auto; }
+.co-ind thead th.num { width: 4.6em; }
+.co-ind tbody th, .co-ind tfoot th { font-weight: 500; color: var(--text-primary); }
+.co-ind-name { display: block; line-height: 1.35; }
+.co-ind-bars { display: block; margin-top: 3px; }
+.co-ind-bar { display: block; height: 4px; border-radius: 2px; min-width: 1px; }
+.co-ind-bar + .co-ind-bar { margin-top: 2px; }
+.co-ind-rest th { color: var(--text-secondary); }
+.co-ind tfoot th, .co-ind tfoot td { font-weight: 600; border-bottom: 0; }
+.co-ind th.num { text-align: right; }
 .co-area-series .ts-chart { height: 120px; }
 .co-list { margin-top: 12px; }
 .co-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }

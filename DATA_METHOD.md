@@ -255,3 +255,33 @@ Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามา�
 - **Limits**: matched by name, not geocoded; the location is the head office written in the file of that month (a later
   move does not change an earlier event); a dissolution counts where the file writes the head office at dissolution; no
   capital (§9).
+
+## 12. Industries and registered capital of the registrations and dissolutions (0.5.1)
+
+Owner 2026-12-13 23:46, VERBATIM: “ข้อมูลจาก dbd และ rd นอกจากทุนจดทะเบียนแล้วมีอะไรอย่างอื่นที่ควรดึงมาด้วยมั้ย ที่ส่งเสริม user benefit ของ CityMETER และ Yolk MCP ได้ ถ้าทำได้ก็ทำเลยนะ”
+
+- **Source** (Observed fact): the same 526,670 event rows as §11, with the objective code (รหัสวัตถุประสงค์) and the
+  registered capital (ทุนจดทะเบียน) of DBD's monthly files added by ChatGPT on 2026-12-14 (task F, five CSV parts in
+  Drive, not committed; SHA-256 in `data/industry/meta.json`). Claude checked the parts on 2026-12-14 00:25: the first 7
+  columns equal the 0.5.0 parts in every row and order; every row has a numeric capital (one dissolution reads 0).
+- **Industry**: the TSIC 2552 section from the first 2 digits of the 5-digit objective code (A 01–03 … U 99). 5,456 rows
+  carry 4 digits: the leading 0 was lost (96 of their 118 codes occur with the 0 in the same files, covering 5,378 rows;
+  DBD defines the field as 5 digits), so the 0 is put back — all land in A and B (Inference with that evidence). 37 rows
+  have no usable code (35 blank, 2 outside the TSIC ranges) and show apart as “no industry code”.
+- **Capital**: as registered in the file, summed per area and year in thousand baht and shown in million baht — not money
+  invested, not turnover; a sum can be driven by a few large registrations. Nationally, registrations: 2022 429,829 ·
+  2023 562,423 · 2024 285,745 · 2025 264,245 · Jan–Nov 2026 235,105 million baht.
+- **Gate** (build, `scripts/build/industry.py`, 0 differences): every subdistrict-year (73,310) and every district-year
+  without a blank month (8,352) adds up over the sections to `data/events`; Nov 2026 dissolutions are blank by month in
+  §11, so a district's 2026 dissolutions here hold the readable rows and read “at least”, as a subdistrict's do.
+- **Files**: `data/industry/<ABBR>.json`, one a province (77, 1.99 MB in all, the largest Bangkok 123 KB): `years`,
+  `partial`, `sections` (A … U, X), `incomplete`, `d` / `s` (district / subdistrict → rows [section index, registrations
+  by year ×5, dissolutions by year ×5], sections without events left out), `dc` / `sc` (→ [capital of registrations by
+  year ×5, of dissolutions ×5], thousand baht); `meta.json` (parts and SHA-256, padded codes, rows without a code, counts by
+  section, the checks). The page reads one province file when a district or subdistrict opens.
+- **Page**: year buttons (the latest by default, 2026 marked *), a table of the 8 sections with the most registrations,
+  the rest together and the rows without a code apart, with a total; bars in the registration and dissolution colours of
+  the chart above (the numbers carry the reading); the capital line; notes on the code, the capital and the partial year.
+- **Limits**: the objective is what the founders wrote at registration, not the business carried on today; one section a
+  juristic person; matched by name to the area as §11.
+
