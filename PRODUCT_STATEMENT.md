@@ -1,6 +1,6 @@
 # CityMETER · Company — Product statement
 
-รุ่น 0.5.3 · 14 ธ.ค. 2569 · กลุ่ม Location (ทะเบียน R01_DATASETS แถว research.TH.company, product dataset id `company`)
+รุ่น 0.5.5 · 14 ธ.ค. 2569 · กลุ่ม Location (ทะเบียน R01_DATASETS แถว research.TH.company, product dataset id `company`)
 
 ## คำถามแรก
 
