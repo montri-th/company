@@ -4,7 +4,8 @@
  * The unit of this release (company-r1, the research sheet's 08_RELEASE_CONTRACT): one VAT establishment = a juristic
  * person's 13-digit taxpayer number + its 5-digit branch number in the Revenue Department's open list of VAT
  * registrants (the file of 13 Nov 2026). Branch 00000 is the head office; a juristic person is counted once, where its
- * head office is. Only juristic persons registered for VAT are in the list: the page never calls it every company.
+ * head office is. Only VAT registrants that are not individuals are in the list (juristic persons, and since 0.5.2
+ * the others): the page never calls it every company.
  *
  *   hq        head offices (juristic persons whose head office is here)            count
  *   br        branches (VAT establishments other than 00000)                        count
@@ -51,5 +52,5 @@ export const PROVENANCE = Object.freeze({
   date: () => L('ไฟล์ 13 พ.ย. 2569', 'file of 13 Nov 2026'),
   boundary: () => L('ขอบจังหวัด อำเภอ/เขต ตำบล/แขวงของ CityMETER', 'CityMETER province, district and subdistrict outlines'),
 });
-export const SCOPE_NOTE = () => L('นับเฉพาะนิติบุคคลที่จด VAT ไม่ใช่นิติบุคคลทั้งหมด',
-  'Only juristic persons registered for VAT, not every juristic person');
+export const SCOPE_NOTE = () => L('นับเฉพาะนิติบุคคลและผู้ประกอบการอื่นที่จด VAT ไม่รวมบุคคลธรรมดา และไม่ใช่นิติบุคคลทั้งหมด',
+  'Only juristic persons and other VAT registrants that are not individuals — not every juristic person');

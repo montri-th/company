@@ -1,6 +1,7 @@
 # CityMETER · Company
 
-VAT-registered juristic persons of Thailand by province, district (อำเภอ/เขต) and subdistrict (ตำบล/แขวง): head offices,
+VAT-registered juristic persons of Thailand, and since 0.5.2 the other VAT registrants that are not individuals, by
+province, district (อำเภอ/เขต) and subdistrict (ตำบล/แขวง): head offices,
 branches and all establishments from the Revenue Department's list of VAT registrants (file of 13 Nov 2026), the
 Department of Business Development's monthly registrations and dissolutions (Jan 2020–Nov 2026; by district and
 subdistrict from Jan 2022), and the juristic persons

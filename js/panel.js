@@ -123,15 +123,15 @@ export function renderCountry(c) {
   parts.push(aha({
     eyebrow: L('ข้อค้นพบแรก', 'First finding'),
     number: pct(share, 0),
-    headline: esc(L(`ของสำนักงานใหญ่นิติบุคคลที่จด VAT อยู่ในกรุงเทพฯ`, `of the head offices of VAT-registered juristic persons are in Bangkok`)),
+    headline: esc(L(`ของสำนักงานใหญ่ที่จด VAT อยู่ในกรุงเทพฯ`, `of the VAT-registered head offices are in Bangkok`)),
     copy: `${esc(L(`${num(bkk.hq)} จาก ${num(N.hq)} แห่ง · แต่ตำบลที่มีมากที่สุดคือ`, `${num(bkk.hq)} of ${num(N.hq)} · yet the subdistrict with the most is`))} <span${nameAttr(u.en[top])}>${esc(unitName(index, top, {word: true}))}</span> ${esc(L(`${provinceName(topP)} ${num(u.hq[top])} แห่ง`, `in ${provinceName(topP)}, ${num(u.hq[top])}`))}`,
     actions: `${btn('open-province', 'BKK', L('ดูกรุงเทพฯ', 'Open Bangkok'))}${btn('open-unit', top, L('ดู', 'Open '), unitName(index, top), u.en[top])}`,
   }));
   parts.push(tiles([
-    {value: compact(N.entities), label: L('นิติบุคคลที่จด VAT', 'VAT-registered juristic persons')},
+    {value: compact(N.entities), label: L('ผู้จด VAT', 'VAT registrants'), sub: L('นิติบุคคลและอื่น ๆ ไม่รวมบุคคลธรรมดา', 'juristic persons and others, no individuals')},
     {value: compact(N.est), label: L('สถานประกอบการ', 'Establishments'), sub: L('สำนักงานใหญ่ + สาขา', 'head offices + branches')},
     {value: compact(N.br), label: L('สาขา', 'Branches')},
-    {value: compact(N.hqMulti), label: L('นิติบุคคลที่มีสาขา', 'With branches'), sub: L('มีสถานประกอบการ 2 แห่งขึ้นไป', 'two or more establishments')},
+    {value: compact(N.hqMulti), label: L('มีสาขา', 'With branches'), sub: L('มีสถานประกอบการ 2 แห่งขึ้นไป', 'two or more establishments')},
   ]));
   parts.push(scope());
   parts.push(benchmark(c.series, 'TH', N.entities));
@@ -175,7 +175,7 @@ export function renderProvince(c, id) {
     {value: num(p.hq), label: L('สำนักงานใหญ่', 'Head offices'), sub: L(`${pct(p.hq / N.hq * 100)} ของประเทศ`, `${pct(p.hq / N.hq * 100)} of Thailand`)},
     {value: num(p.br), label: L('สาขา', 'Branches')},
     {value: num(p.est), label: L('สถานประกอบการ', 'Establishments')},
-    {value: num(p.hqMulti), label: L('นิติบุคคลที่มีสาขา', 'With branches')},
+    {value: num(p.hqMulti), label: L('มีสาขา', 'With branches')},
   ]));
   parts.push(scope());
   parts.push(benchmark(c.series, id, p.hq));
@@ -369,7 +369,7 @@ export function renderBuilding(c, b) {
     return `<li>${co ? `<button type="button" class="link-button" data-action="open-company" data-id="${esc(t)}">${label}</button>` : label} <span class="hint data-number">${esc(what)}</span></li>`;
   };
   const first = b.links.slice(0, 30), rest = b.links.slice(30);
-  parts.push(section(L('นิติบุคคลที่จด VAT ที่อยู่นี้', 'Juristic persons registered here'),
+  parts.push(section(L('ผู้จด VAT ที่อยู่นี้', 'VAT registrants here'),
     `<ul class="co-tenants">${first.map(row).join('')}</ul>${rest.length ? `<details class="co-more"><summary>${esc(L(`ดูอีก ${num(rest.length)} แห่ง`, `${num(rest.length)} more`))}</summary><ul class="co-tenants">${rest.map(row).join('')}</ul></details>` : ''}`,
     esc(L('เรียงสำนักงานใหญ่ก่อน แล้วตามชื่อ · กดชื่อที่มีสาขาตั้งแต่ 10 แห่งเพื่อเปิดทั้งเครือ', 'Head offices first, then by name · press a name with 10 or more establishments to open it'))));
   // How the map draws it (0.4.0): the family's massing round the place (js/app.js#targetOf). A dataset's own source
