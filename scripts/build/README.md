@@ -86,3 +86,21 @@ against `data/events`:
 
 writes `data/industry/` (`DATA_METHOD.md` §12). It fails when a subdistrict-year, or a district-year without a blank
 month, differs from `data/events`, when an event repeats, or when a code falls outside its province or district.
+
+## Areas of company-r4 (0.5.2)
+
+The coded table of company-r3 (`vat_coded.tsv` with tab 39's moves and the Khok Kwang row) plus the 3,069 bank rows of the
+companion's 56_VAT_ADDED_R4 in the same 11 columns (`area_match` = `r4_rd_name_triple` or
+`r4_rd_name_triple_district_only`), and `vat_extra.tsv` plus the same rows (VAT date, building, `unknown` DBD status and
+TSIC). Then `aggregate.py` and `index.py` with `RELEASE=company-r4` and the `AREA_SUMMARY` note, `vat_series.py`
+(`--base` the company-r3 table, `--coded` the r4 table) and `lists.py` with the r4 tables. The gate compares the recount
+with 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 of the companion after the addition (0 differences).
+
+## Areas of company-r5 (0.5.2)
+
+The company-r4 coded table plus the 16,769 rows of the companion's 57_VAT_ADDED_R5 (`area_match` = `r5_rd_name_triple`,
+`r5_rd_name_triple_district_only`, `r5_rd_name_pair_district_only` or `unmatched` (no address in the RD file); legal form `other` unless a DBD
+type digit and name say otherwise), with the name the page may show (`name_shown_on_web`: unregistered partnerships and
+groups of persons read “(ไม่แสดงชื่อ)”). Then `aggregate.py`, `index.py` with `RELEASE=company-r5`, `vat_series.py`
+(`--base` the r4 table) and `lists.py` (rows outside the four forms are f 4, whole names f 14).
+

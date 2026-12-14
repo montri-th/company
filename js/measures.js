@@ -4,7 +4,8 @@
  * The unit of this release (company-r1, the research sheet's 08_RELEASE_CONTRACT): one VAT establishment = a juristic
  * person's 13-digit taxpayer number + its 5-digit branch number in the Revenue Department's open list of VAT
  * registrants (the file of 13 Nov 2026). Branch 00000 is the head office; a juristic person is counted once, where its
- * head office is. Only juristic persons registered for VAT are in the list: the page never calls it every company.
+ * head office is. Only VAT registrants that are not individuals are in the list (juristic persons, and since 0.5.2
+ * the others): the page never calls it every company.
  *
  *   hq        head offices (juristic persons whose head office is here)            count
  *   br        branches (VAT establishments other than 00000)                        count
@@ -39,13 +40,17 @@ export const FORMS = Object.freeze([
   {key: 'limited_partnership', th: 'ห้างหุ้นส่วนจำกัด', en: 'Limited partnerships', series: 3},
   {key: 'registered_ordinary_partnership', th: 'ห้างหุ้นส่วนสามัญนิติบุคคล', en: 'Registered ordinary partnerships', series: 4},
 ]);
+/** 0.5.2 (company-r5): VAT registrants outside the four DBD forms — RD-assigned numbers (joint ventures, cooperatives,
+ * state enterprises, government units, associations, foundations, unregistered partnerships and groups of persons),
+ * foreign branches; counted apart, never inside a DBD form. */
+export const OTHER_FORM = Object.freeze({key: 'other', th: 'อื่น ๆ (ไม่ใช่ 4 รูปแบบของกรมพัฒนาธุรกิจการค้า)', en: 'Others (not one of the four DBD forms)', series: 5});
 
 /** The four parts of every provenance line (dataset · source · date · boundary). */
 export const PROVENANCE = Object.freeze({
-  dataset: () => L('research.TH.company · ทะเบียนวิจัย CityMETER Company (รุ่น company-r1)', 'research.TH.company · CityMETER Company research sheet (release company-r1)'),
+  dataset: () => L('research.TH.company · ทะเบียนวิจัย CityMETER Company (รุ่น company-r5)', 'research.TH.company · CityMETER Company research sheet (release company-r5)'),
   source: () => L('กรมสรรพากร · รายชื่อผู้ประกอบการจดทะเบียนภาษีมูลค่าเพิ่ม (data.rd.go.th)', 'Revenue Department · list of VAT registrants (data.rd.go.th)'),
   date: () => L('ไฟล์ 13 พ.ย. 2569', 'file of 13 Nov 2026'),
   boundary: () => L('ขอบจังหวัด อำเภอ/เขต ตำบล/แขวงของ CityMETER', 'CityMETER province, district and subdistrict outlines'),
 });
-export const SCOPE_NOTE = () => L('นับเฉพาะนิติบุคคลที่จด VAT ไม่ใช่นิติบุคคลทั้งหมด',
-  'Only juristic persons registered for VAT, not every juristic person');
+export const SCOPE_NOTE = () => L('นับเฉพาะนิติบุคคลและผู้ประกอบการอื่นที่จด VAT ไม่รวมบุคคลธรรมดา และไม่ใช่นิติบุคคลทั้งหมด',
+  'Only juristic persons and other VAT registrants that are not individuals — not every juristic person');

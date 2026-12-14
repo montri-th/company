@@ -1,7 +1,7 @@
 {
-  "artifact": "CityMETER Company — a map (2D, or 3D columns) of VAT-registered juristic persons by province, district and subdistrict: head offices, branches and all establishments from the Revenue Department list of 13 Nov 2026, with DBD monthly registrations and dissolutions 2020–2026 and multi-branch juristic persons by province",
-  "productVersion": "0.5.1",
-  "updatedOn": "2026-12-13",
+  "artifact": "CityMETER Company — a map (2D, or 3D columns) of VAT-registered juristic persons and other registrants that are not individuals, by province, district and subdistrict: head offices, branches and all establishments from the Revenue Department list of 13 Nov 2026, with DBD monthly registrations and dissolutions 2020–2026 and multi-branch juristic persons by province",
+  "productVersion": "0.5.2",
+  "updatedOn": "2026-12-14",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",
   "revision": "standalone-0.9.7-r1",
@@ -33,8 +33,8 @@
     "Thai names marked lang=th on English pages"
   ],
   "firstAha": {
-    "th": "38% ของสำนักงานใหญ่นิติบุคคลที่จด VAT อยู่ในกรุงเทพฯ แต่ตำบลที่มีมากที่สุดคือบางพลีใหญ่ สมุทรปราการ",
-    "en": "38% of the head offices of VAT-registered juristic persons are in Bangkok, yet the subdistrict with the most is Bang Phli Yai, Samut Prakan"
+    "th": "38% ของสำนักงานใหญ่ที่จด VAT อยู่ในกรุงเทพฯ แต่ตำบลที่มีมากที่สุดคือบางพลีใหญ่ สมุทรปราการ",
+    "en": "38% of the VAT-registered head offices are in Bangkok, yet the subdistrict with the most is Bang Phli Yai, Samut Prakan"
   },
   "drilldown": [
     "country (77 provinces)",

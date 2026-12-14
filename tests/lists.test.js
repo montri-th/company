@@ -44,7 +44,7 @@ test('the lists add up to the release: rows, juristic persons, every district in
     assert.ok(r, p.id);
     assert.equal(r.hq.reduce((s, v) => s + v, 0) + r.before + r.unknown, p.hq, p.id);
   }
-  assert.equal(m.multi.length, 1860);
+  assert.equal(m.multi.length, 1860 + 8 + 56);
   assert.equal(m.release, indexJSON.meta.release);
 });
 
@@ -80,7 +80,7 @@ test('0.4.9: the Khok Kwang row is listed in ต.โคกกว้าง 380803
   assert.ok(rows.some(r => r.id === '0433554000741' && r.br === 0), 'the moved head office is in its subdistrict');
   const d1 = index.districtByCode.get('3801');
   assert.equal(rowsIn(bundle(m.bundles[m.districtBundle['3801']]), {district: '3801'}).length, d1.est);
-  assert.equal(d1.est, 663);
+  assert.equal(d1.est, 681, '0.5.2: 663 + 5 bank establishments (company-r4) + 13 VAT registrants of company-r5 in อ.เมืองบึงกาฬ');
   assert.equal(d1.nosub, 0);
 });
 

@@ -2,9 +2,9 @@
   "schemaVersion": "1.0.0",
   "documentType": "product-brief",
   "productId": "citymeter-company",
-  "productVersion": "0.5.1",
-  "releaseTag": "20261214-r14",
-  "updatedOn": "2026-12-13",
+  "productVersion": "0.5.2",
+  "releaseTag": "20261214-r15",
+  "updatedOn": "2026-12-14",
   "liveUrl": "https://montri-th.github.io/company/",
   "familyUrl": "https://citymeter.pages.dev/company/",
   "repository": "https://github.com/montri-th/company",
@@ -13,8 +13,8 @@
     "basis": "registry R01_DATASETS row research.TH.company (row 47 when read 12 Dec 2026): dataset_group Location, product_dataset_id company"
   },
   "question": {
-    "th": "นิติบุคคลที่จด VAT มีสำนักงานใหญ่และสาขาอยู่ที่ไหน และเกิดใหม่หรือเลิกไปมากแค่ไหน",
-    "en": "Where do VAT-registered juristic persons have their head offices and branches, and how many are born or dissolved?"
+    "th": "นิติบุคคลและผู้ประกอบการอื่นที่จด VAT มีสำนักงานใหญ่และสาขาอยู่ที่ไหน และนิติบุคคลเกิดใหม่หรือเลิกไปมากแค่ไหน",
+    "en": "Where do juristic persons and other VAT registrants have their head offices and branches, and how many juristic persons are born or dissolved?"
   },
   "levels": [
     "country",
@@ -55,6 +55,8 @@
     "English page without untranslated fixed text",
     "a building or place opens in 3D drawn as the Office and Hospital demos draw a venue (family massing, x-ray, two-point camera): its research site’s buildings, the buildings inside an estate’s or a campus’s outline, the building its point falls in, else the nearest building, labelled as nearest",
     "DBD registrations and dissolutions: the event rows recounted equal tabs 50 and 51 in every cell (0 differences at build); every province from Jan 2022 equals its districts plus its events that name no district",
-    "industries of the registrations (0.5.1): every subdistrict-year and every district-year without a blank month adds up over the TSIC sections to the counts of data/events (0 differences at build); a 4-digit objective code gets its leading 0 back (5,456 rows); 37 rows without a usable code show apart, never in a section"
+    "industries of the registrations (0.5.1): every subdistrict-year and every district-year without a blank month adds up over the TSIC sections to the counts of data/events (0 differences at build); a 4-digit objective code gets its leading 0 back (5,456 rows); 37 rows without a usable code show apart, never in a section",
+    "company-r4 (0.5.2): the 3,069 VAT establishments of the 9 Thai public banks that company-r1’s name rule left out count in their areas (area codes from the release’s own codes for the same RD names); the recount equals 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 of the companion after the addition; Yolk MCP carries the same rows before the page does",
+    "company-r5 (0.5.2): 16,769 VAT registrants outside the four DBD forms that are not natural persons count as “others”, shown apart in the legal-form bar; no added name is a person’s name; unregistered partnerships and groups of persons show no name; the recount equals tabs 30 and 31 after tab 57_VAT_ADDED_R5"
   ]
 }

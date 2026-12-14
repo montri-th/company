@@ -97,7 +97,8 @@ def main():
         jid, br, name, form, prov, dist, sub = c[0], c[1], c[2], c[3], c[4], c[5], c[6]
         vat = x[2].replace('-', '')
         rows.append({
-            'id': jid, 'br': br, 'name': name, 'f': FORMS.index(form), 'p': prov, 'd': dist, 's': sub,
+            # 0.5.2: rows outside the four DBD forms (company-r5: RD-assigned numbers, associations, foreign branches) are f 4
+            'id': jid, 'br': br, 'name': name, 'f': FORMS.index(form) if form in FORMS else 4, 'p': prov, 'd': dist, 's': sub,
             'vat': int(vat) if re.fullmatch(r'\d{8}', vat) else 0,
             'close': int(x[4].replace('-', '')[:6]) if re.fullmatch(r'\d{4}-\d{2}.*', x[4] or '') else 0,
             # the RD address's building field, as written ('-' and the like mean none)
@@ -135,6 +136,8 @@ def main():
     def text_of(e):
         """(text, f): the name without its legal-form words when the full name is exactly PRE + text + SUF."""
         name, f = e['name'], e['f']
+        if f >= len(PRE):
+            return name, f + 10   # no legal-form words to take off: the name stays whole
         pre, suf = PRE[f], SUF[f]
         if name.startswith(pre) and (not suf or name.endswith(suf)) and len(name) > len(pre) + len(suf):
             core = name[len(pre):len(name) - len(suf)] if suf else name[len(pre):]
