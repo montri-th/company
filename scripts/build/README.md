@@ -99,7 +99,7 @@ with 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 of the companion after the ad
 ## Areas of company-r5 (0.5.2)
 
 The company-r4 coded table plus the 16,769 rows of the companion's 57_VAT_ADDED_R5 (`area_match` = `r5_rd_name_triple`,
-`r5_rd_name_triple_district_only`, `r5_rd_name_pair_district_only` or `r5_no_address`; legal form `other` unless a DBD
+`r5_rd_name_triple_district_only`, `r5_rd_name_pair_district_only` or `unmatched` (no address in the RD file); legal form `other` unless a DBD
 type digit and name say otherwise), with the name the page may show (`name_shown_on_web`: unregistered partnerships and
 groups of persons read “(ไม่แสดงชื่อ)”). Then `aggregate.py`, `index.py` with `RELEASE=company-r5`, `vat_series.py`
 (`--base` the r4 table) and `lists.py` (rows outside the four forms are f 4, whole names f 14).
