@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readdirSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {readJSON, readText, ROOT, load} from './helpers.js';
+import {lowerBoundLine} from '../js/panel.js';
 import {norm, queryKey, keyOf, fullName, foundedYear, shardFiles, bundleOfNumber, rowsIn, rowOf, listView, areaSeries, entryOf, districtOfArea} from '../js/lists.js';
 
 const meta = () => readJSON('data/lists/meta.json');
@@ -155,4 +156,17 @@ test('publication: the lists stay under Cloudflare’s file limits and carry no 
   assert.ok(files <= 220, String(files));
   const t = readText('data/lists/meta.json');
   assert.doesNotMatch(t, /docs\.google\.com|drive\.google\.com|chatgpt\.com/);
+});
+
+test('the “at least” line names old khwaeng names only in Bang Na and Bang Bon; elsewhere no reason (0.5.3)', () => {
+  const {index} = load();
+  for (const code of ['1047', '1050']) assert.match(lowerBoundLine(index.districtByCode.get(code)), /ชื่อแขวงเดิมก่อนแบ่งใหม่/, code);
+  const others = index.districts.filter(d => d.nosub > 0 && d.p !== 'BKK');
+  assert.deepEqual(others.map(d => d.code).sort(), ['1405', '2107', '4016', '4208', '4903', '5016', '8502', '9502']);
+  for (const d of others) {
+    const line = lowerBoundLine(d);
+    assert.match(line, /ระบุได้แค่อำเภอ/, d.code);
+    assert.doesNotMatch(line, /เดิมก่อนแบ่ง/, d.code);
+  }
+  assert.equal(lowerBoundLine(index.districtByCode.get('3801')), '');
 });
