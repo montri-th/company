@@ -5,7 +5,7 @@ import {readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {readJSON, readText, ROOT, load} from './helpers.js';
 import {areaEvents, lastWindow} from '../js/lists.js';
-import {birthsDeathsYears} from '../js/charts.js';
+import {birthsDeaths, birthsDeathsYears, stackedYears} from '../js/charts.js';
 import {eventsBlock} from '../js/panel.js';
 
 const meta = () => readJSON('data/events/meta.json');
@@ -123,8 +123,13 @@ test('lastWindow: the window ends at the last counted value and never adds a gap
 test('the panel block and the yearly chart: values, the partial year, the gap note, Thai and no stray values', () => {
   const svg = birthsDeathsYears({years: [2022, 2023, 2024, 2025, 2026], up: [22, 24, 18, 16, 24], down: [10, 11, 8, 13, 8], upLabel: 'จดตั้งใหม่', downLabel: 'จดเลิก', partial: 'ม.ค.–พ.ย. 2569'});
   assert.doesNotMatch(svg, /NaN|undefined/);
-  assert.match(svg, /2569\*/);
-  assert.equal((svg.match(/class="ts-value"/g) || []).length, 10);
+  assert.match(svg, /<span>2569\*<\/span>/, 'the partial year is marked under its column');
+  // 0.5.5: the values are read in the columns' tips on the shared axis; no text is drawn inside the scaled picture
+  const tips = [...svg.matchAll(/data-tip="([^"]*)"/g)].map(m => m[1].split('\n'));
+  assert.equal(tips.length, 5, 'a column per year');
+  assert.deepEqual(tips.at(-1), ['2569 (ม.ค.–พ.ย. 2569)', 'จดตั้งใหม่ 24', 'จดเลิก 8'], 'the partial year says so in its tip');
+  assert.equal(tips.flat().filter(t => /^(จดตั้งใหม่|จดเลิก) \d+$/.test(t)).length, 10, 'every value is read in a tip');
+  assert.doesNotMatch(svg, /<text/);
   const lpn = file('LPN');
   const month = eventsBlock(areaEvents(lpn, '5101'), '5101');
   assert.doesNotMatch(month, /NaN|undefined|null/);
@@ -143,4 +148,23 @@ test('the page loads a province file beside the list and reports a failed file w
   assert.match(app, /fetchJSON\(`data\/events\/\$\{p\.id\}\.json\$\{V\}`/);
   assert.match(app, /'data\/events': \['จดตั้งและจดเลิกรายพื้นที่'/);
   assert.match(app, /return \{failed: true\}/);
+});
+
+test('the column charts (0.5.5): the shared axis on round values, a tip per period, a month without a file named and never 0', () => {
+  const html = birthsDeaths({months: ['2026-08', '2026-09', '2026-10'], up: [120, null, 90], down: [30, null, null],
+    upLabel: 'จดทะเบียนใหม่', downLabel: 'จดทะเบียนเลิก', gapLabel: 'นับไม่ครบ จึงเว้นว่าง'});
+  const labels = [...html.matchAll(/<span class="trend-tick"><span>([^<]*)<\/span><\/span>/g)].map(m => m[1]);
+  assert.deepEqual(labels, ['200', '100', '0', '−100'], 'round values; dissolutions below 0');
+  assert.equal((html.match(/<g class="trend-grid">[\s\S]*?<\/g>/)[0].match(/<line /g) || []).length, 3, 'a hairline per value but 0, which is the axis');
+  const tips = [...html.matchAll(/data-tip="([^"]*)"/g)].map(m => m[1].split('\n'));
+  assert.deepEqual(tips, [['ส.ค. 2569', 'จดทะเบียนใหม่ 120', 'จดทะเบียนเลิก 30'], ['ก.ย. 2569', 'ไม่มีไฟล์ของเดือนนี้'],
+    ['ต.ค. 2569', 'จดทะเบียนใหม่ 90', 'จดทะเบียนเลิก: นับไม่ครบ จึงเว้นว่าง']]);
+  assert.equal((html.match(/class="ts-gap"/g) || []).length, 2, 'the month without a file and the dissolutions left blank are marked, not drawn as 0');
+  assert.match(html, /<div class="trend-plot" data-tips tabindex="0" role="group" aria-label="[^"]+">/);
+  assert.match(html, /<div class="trend-tip" role="status" aria-live="polite">/);
+  assert.match(html, /<div class="trend-x" aria-hidden="true"><span>ส\.ค\. 2569<\/span><span>ต\.ค\. 2569<\/span><\/div>/);
+  assert.doesNotMatch(html, /<text|<title>|NaN|undefined/);
+  const stack = stackedYears({years: [2020, 2021, 2022], a: [5, 0, 7], b: [2, 1, 0], aLabel: 'สำนักงานใหญ่', bLabel: 'สาขา'});
+  assert.deepEqual([...stack.matchAll(/data-tip="([^"]*)"/g)].map(m => m[1].split('\n')), [['2563', 'สำนักงานใหญ่ 5', 'สาขา 2'], ['2564', 'สำนักงานใหญ่ 0', 'สาขา 1'], ['2565', 'สำนักงานใหญ่ 7', 'สาขา 0']]);
+  assert.deepEqual([...stack.matchAll(/<span class="trend-tick"><span>([^<]*)<\/span>/g)].map(m => m[1]), ['10', '5', '0'], 'whole round steps from 0');
 });

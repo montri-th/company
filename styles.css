@@ -1098,12 +1098,12 @@ button.bar-row { cursor: pointer; }
 button.bar-row:focus-visible { outline: 3px solid var(--interaction-focus-ring); outline-offset: 2px; }
 .co-bars .bar-fill { background: var(--text-secondary); }
 .co-bars .bar-unit { color: var(--text-metadata); font-size: 11px; }
-.ts-chart { display: block; width: 100%; height: 150px; margin: 6px 0 2px; overflow: visible; }
-.ts-chart + .co-figures { margin-top: 4px; }
+/* 0.5.5: the column charts stand on the shared trend frame (trend.css: axis, hairlines, columns and their tip); here
+   only their marks and the years named under a short series */
+.co-chart { margin: 6px 0 2px; }
+.co-chart + .co-figures { margin-top: 4px; }
+.trend-x.co-x-years { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0; padding-inline: 1.6667%; text-align: center; }
 .ts-axis { stroke: var(--border-emphasis); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.ts-tick { stroke: var(--border-default); vector-effect: non-scaling-stroke; }
-.ts-label { font: 400 9px var(--font-mono); fill: var(--text-metadata); }
-.ts-value { font: 500 9px var(--font-mono); fill: var(--text-secondary); }
 .ts-up, .ts-a, .ts-up-key, .ts-a-key { fill: var(--series-6-fill); background: var(--series-6-fill); }
 .ts-down, .ts-down-key { fill: var(--series-1-fill); background: var(--series-1-fill); }
 .ts-b, .ts-b-key { fill: var(--series-3-fill); background: var(--series-3-fill); }
@@ -1153,7 +1153,6 @@ table.co-ind { min-width: 0; width: 100%; font-size: 12px; margin: 2px 0 6px; ta
 .co-ind-rest th { color: var(--text-secondary); }
 .co-ind tfoot th, .co-ind tfoot td { font-weight: 600; border-bottom: 0; }
 .co-ind th.num { text-align: right; }
-.co-area-series .ts-chart { height: 120px; }
 .co-list { margin-top: 12px; }
 .co-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
 .co-tab { min-height: 36px; padding: 6px 12px; font-size: 12.5px; white-space: normal; text-align: left; }
