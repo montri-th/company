@@ -234,6 +234,22 @@ export function renderDistrict(c, code) {
 }
 
 /* ---------- subdistrict ---------- */
+/** Districts whose rows known only to the district use khwaeng names from before the split (Bang Na 1047, Bang Bon 1050). */
+const OLD_SUBDISTRICT_NAMES = new Set(['1047', '1050']);
+/**
+ * A lower bound where rows of the district can be placed only in the district: some may be here, as Yolk answers
+ * “at least” for such an area (company-r2 release, 2026-12-13). The reason is named only where it holds for every such
+ * row — Bang Na and Bang Bon (0.5.3). Elsewhere it varies (อ.ภูเวียง's row writes a subdistrict and postcode of
+ * อ.เมืองขอนแก่น; company-r5's eight rows in seven districts name subdistricts that had no rows before), so none is claimed.
+ */
+export function lowerBoundLine(d) {
+  if (!(d?.nosub > 0)) return '';
+  const bkk = d.p === 'BKK', dw = bkk ? 'เขต' : 'อำเภอ', uw = bkk ? 'แขวง' : 'ตำบล', old = OLD_SUBDISTRICT_NAMES.has(d.code);
+  return `<p class="hint co-lower-bound">${esc(L(
+    `อย่างน้อยเท่านี้: อีก ${num(d.nosub)} แถวใน${districtName(d, {word: true})}ระบุได้แค่${dw}${old ? ` (ชื่อ${uw}เดิมก่อนแบ่งใหม่)` : ''} บางแถวอาจอยู่ใน${uw}นี้`,
+    `At least these: ${num(d.nosub)} more row${d.nosub === 1 ? '' : 's'} of ${d.en || 'this district'} can be placed only in the district${old ? ` (${bkk ? 'khwaeng' : 'subdistrict'} names from before the split)` : ''}; some may be in this ${bkk ? 'khwaeng' : 'subdistrict'}`))}</p>`;
+}
+
 export function renderUnit(c, i) {
   const {index, measure: m} = c;
   const u = index.units;
@@ -259,13 +275,8 @@ export function renderUnit(c, i) {
     {value: num(u.est[i]), label: L('สถานประกอบการ', 'Establishments')},
     {value: num(areaKm2(u.areaSqm[i]), areaKm2(u.areaSqm[i]) < 10 ? 2 : 1), label: L('ตร.กม.', 'km²')},
   ]));
-  // A lower bound where rows of its district name only the district (Bang Na, Bang Bon, …): some may be here, as Yolk
-  // answers “at least” for such an area (company-r2 release, 2026-12-13).
-  if (d?.nosub > 0) {
-    const dw = d.p === 'BKK' ? 'เขต' : 'อำเภอ', uw = d.p === 'BKK' ? 'แขวง' : 'ตำบล';
-    parts.push(`<p class="hint co-lower-bound">${esc(L(`อย่างน้อยเท่านี้: อีก ${num(d.nosub)} แถวใน${districtName(d, {word: true})}ระบุได้แค่${dw} (ชื่อ${uw}เดิมก่อนแบ่งใหม่) บางแถวอาจอยู่ใน${uw}นี้`,
-      `At least these: ${num(d.nosub)} more rows of ${d.en || 'this district'} name only the district (an old name from before the split); some may be in this ${d.p === 'BKK' ? 'khwaeng' : 'subdistrict'}`))}</p>`);
-  }
+  const lower = lowerBoundLine(d);
+  if (lower) parts.push(lower);
   parts.push(scope());
   parts.push(buildingsSection(c.buildings?.byUnit.get(i)));
   if (top) {
