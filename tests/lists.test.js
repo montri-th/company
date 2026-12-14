@@ -162,7 +162,7 @@ test('the “at least” line names old khwaeng names only in Bang Na and Bang B
   const {index} = load();
   for (const code of ['1047', '1050']) assert.match(lowerBoundLine(index.districtByCode.get(code)), /ชื่อแขวงเดิมก่อนแบ่งใหม่/, code);
   const others = index.districts.filter(d => d.nosub > 0 && d.p !== 'BKK');
-  assert.deepEqual(others.map(d => d.code).sort(), ['1405', '2107', '4016', '4208', '4903', '5016', '8502', '9502']);
+  assert.deepEqual(others.map(d => d.code).sort(), ['4016']);  // company-r6 placed the eight rows of seven districts
   for (const d of others) {
     const line = lowerBoundLine(d);
     assert.match(line, /ระบุได้แค่อำเภอ/, d.code);

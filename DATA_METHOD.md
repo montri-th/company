@@ -343,3 +343,18 @@ Claude asked on 2026-12-14 at about 01:25, VERBATIM: “จะเติมกล
 - **Limits**: the RD files list VAT registrants still registered on 13 Nov 2026; a state enterprise or a cooperative
   counts each VAT branch, which is not a count of offices open to the public; these entities have no DBD founding year.
 
+## 15. Eight rows placed in their subdistricts (0.5.4, company-r6)
+
+- **Decision**: the owner, 2026-12-14 19:59, VERBATIM: “go ahead”, on Claude's proposal to give subdistrict codes to the
+  eight rows of company-r5 that the name match left at the district.
+- **Why they were left out**: their RD address names a subdistrict that exists (ธารน้ำทิพย์ 950205, ในวงใต้ 850207, โคกใหญ่
+  420805 ×2, เขาน้อย 210704, นาคอเรือ 501606, บ้านบาก 490305, บางชะนี 140515), but none of these subdistricts had a row
+  before, and r5's name match looked only among subdistricts that had rows (`r5_rd_name_pair_district_only`).
+- **Change**: the eight rows take the subdistrict code of the name inside their district and `area_match`
+  `r5_rd_name_triple`; nothing else changes. Districts, provinces and the country keep their totals; seven subdistricts
+  go from 0 to 1 (โคกใหญ่ 2); the seven districts no longer have rows placed only in the district, so their subdistricts
+  read without the “at least” line. `unassigned` = province 115, district 116, subdistrict 4,623.
+- **Gate**: the companion's tab 57_VAT_ADDED_R5 after ChatGPT's edit, and tabs 30_AREA_SUMMARY_R2 and
+  31_YOLK_AREA_GROUPS_R2, equal the recount of the r6 coded table (tab 30: 8,356 areas with a count; tab 31: 40,236
+  groups with a count); Yolk MCP carries the same rows before the page goes out.
+

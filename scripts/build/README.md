@@ -104,3 +104,10 @@ type digit and name say otherwise), with the name the page may show (`name_shown
 groups of persons read “(ไม่แสดงชื่อ)”). Then `aggregate.py`, `index.py` with `RELEASE=company-r5`, `vat_series.py`
 (`--base` the r4 table) and `lists.py` (rows outside the four forms are f 4, whole names f 14).
 
+## Areas of company-r6 (0.5.4)
+
+The company-r5 coded table with the eight `r5_rd_name_pair_district_only` rows given the subdistrict code of the name
+their RD address writes (column 7) and `r5_rd_name_triple` (column 8). Then `aggregate.py` and `index.py` with
+`RELEASE=company-r6` and the `AREA_SUMMARY` note, and `lists.py` with the r6 table and the r5 extra table. The VAT series
+is by province and country only, so it does not change.
+
