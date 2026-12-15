@@ -8,3 +8,4 @@
 - Release company-r5 (0.5.2): 1,047,140 VAT establishments of 773,315 entities (761,285 juristic persons of the four DBD forms and 12,030 other VAT registrants that are not natural persons); added: 9 Thai public banks (3,069 establishments) and 16,769 establishments outside the four forms, people's names left out (DATA_METHOD.md §13–14)
 - Release 0.5.3: a subdistrict's “at least” line names old khwaeng names as its reason only in Bang Na and Bang Bon
 - Release 0.5.5: the column charts read on a vertical axis of round values, and each month's or year's values show on a pointer, a tap or the arrow keys
+- Release company-r6 (0.5.6): eight rows of company-r5 counted in the subdistricts their RD address names; totals above the subdistrict unchanged

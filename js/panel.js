@@ -240,7 +240,8 @@ const OLD_SUBDISTRICT_NAMES = new Set(['1047', '1050']);
  * A lower bound where rows of the district can be placed only in the district: some may be here, as Yolk answers
  * “at least” for such an area (company-r2 release, 2026-12-13). The reason is named only where it holds for every such
  * row — Bang Na and Bang Bon (0.5.3). Elsewhere it varies (อ.ภูเวียง's row writes a subdistrict and postcode of
- * อ.เมืองขอนแก่น; company-r5's eight rows in seven districts name subdistricts that had no rows before), so none is claimed.
+ * อ.เมืองขอนแก่น), so none is claimed. company-r6 (0.5.6) placed company-r5's eight rows of seven districts in the
+ * subdistricts their RD address names.
  */
 export function lowerBoundLine(d) {
   if (!(d?.nosub > 0)) return '';
