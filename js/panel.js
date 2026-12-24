@@ -10,6 +10,7 @@ import {L, isEnglish, MEASURES, FORMS, OTHER_FORM, PROVENANCE, SCOPE_NOTE, nameO
 import {rankOf, levelOf, areaKm2, valueOf, unitValue} from './model.js';
 import {birthsDeaths, birthsDeathsYears, stackedYears, barList, partsBar, monthLabel, yearLabel} from './charts.js';
 import {dateParts, formIndex, lastWindow} from './lists.js';
+import {actionBar} from './ask.js';
 
 export {esc, num};
 const EN = isEnglish();
@@ -28,27 +29,29 @@ export const unitName = (index, i, {word = false} = {}) => {
   if (!word || EN) return u.th[i];
   return `${u.p[i] === 'BKK' ? 'แขวง' : 'ตำบล'}${u.th[i]}`;
 };
-const nameAttr = (en) => (EN && !en ? ' lang="th" translate="no"' : '');
-const KEEP_TH = ' lang="th" translate="no"';
+export const nameAttr = (en) => (EN && !en ? ' lang="th" translate="no"' : '');
+export const KEEP_TH = ' lang="th" translate="no"';
 export const companyName = c => c?.n || '';
 const formOf = f => FORMS[f] ? L(FORMS[f].th, FORMS[f].en) : L(OTHER_FORM.th, OTHER_FORM.en);
 /** What an entity is: a juristic person of one of the four DBD forms, or another VAT registrant (company-r5). */
 const kindOf = f => (FORMS[f] ? L('นิติบุคคล', 'Juristic person') : L('ผู้ประกอบการที่จด VAT', 'VAT registrant'));
 
-function aha({eyebrow, number, headline, copy = '', actions = ''}) {
+export function aha({eyebrow, number, headline, copy = '', actions = ''}) {
   return `<section class="aha" aria-label="${esc(eyebrow)}"><p class="eyebrow">${esc(eyebrow)}</p>
 <p class="aha-number data-number">${esc(number)}</p><p class="aha-headline">${headline}</p>${copy ? `<p class="aha-copy">${copy}</p>` : ''}${actions ? `<div class="aha-actions">${actions}</div>` : ''}</section>`;
 }
-function tiles(list) {
+export function tiles(list) {
   return `<ul class="li-tiles co-tiles">${list.filter(Boolean).map(t => `<li class="li-tile"><span class="li-tile-top data-number">${esc(t.value)}</span><span class="li-tile-label">${esc(t.label)}</span>${t.sub ? `<span class="li-tile-sub">${esc(t.sub)}</span>` : ''}</li>`).join('')}</ul>`;
 }
-const section = (title, body, note = '') => (body ? `<section class="section"><h3 class="section-heading">${esc(title)}</h3>${body}${note ? `<p class="hint">${note}</p>` : ''}</section>` : '');
-const btn = (action, id, label, name = '', nameEn = '') => `<button type="button" class="btn" data-action="${esc(action)}" data-id="${esc(id)}">${name && nameAttr(nameEn) ? `${esc(label)}<span${nameAttr(nameEn)}>${esc(name)}</span>` : esc(`${label}${name}`)}</button>`;
+export const section = (title, body, note = '') => (body ? `<section class="section"><h3 class="section-heading">${esc(title)}</h3>${body}${note ? `<p class="hint">${note}</p>` : ''}</section>` : '');
+export const btn = (action, id, label, name = '', nameEn = '') => `<button type="button" class="btn" data-action="${esc(action)}" data-id="${esc(id)}">${name && nameAttr(nameEn) ? `${esc(label)}<span${nameAttr(nameEn)}>${esc(name)}</span>` : esc(`${label}${name}`)}</button>`;
 
 export function provenance(extra = '') {
   return `<p class="provenance"><strong>${esc(L('ที่มา', 'Source'))}</strong> ${esc(PROVENANCE.dataset())} · ${esc(PROVENANCE.source())} · ${esc(PROVENANCE.date())} · ${esc(PROVENANCE.boundary())}${extra ? ` · ${extra}` : ''} · <button type="button" class="link-button" data-action="open-help" data-section="method">${esc(L('วิธีนับ', 'How it counts'))}</button></p>`;
 }
 const scope = () => `<p class="hint co-scope">${esc(SCOPE_NOTE())}</p>`;
+/** The way from the counts to the registrations and dissolutions over time (0.6.0: the other family of measures). */
+const toTrend = () => `<p class="co-switch"><button type="button" class="btn quiet" data-action="set-family" data-id="trend">${esc(L('ดูว่าจดใหม่และเลิกเพิ่มหรือลด', 'See whether registrations and dissolutions rise or fall'))}</button></p>`;
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const dayLabel = iso => { const [y, m, d] = String(iso || '').split('-').map(Number); if (!y) return ''; return EN ? new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}) : `${d} ${TH_MONTHS[m - 1]} ${y + 543}`; };
 /** DBD's count of active juristic persons beside this release's count: a benchmark across sources and dates, not a match rate. */
@@ -71,12 +74,17 @@ function companiesList(list, {unitTh = 'แห่ง', unitEn = 'establishments'
   if (!list?.length) return '';
   return barList(list.slice(0, limit).map(([id, name, n]) => ({id, name, value: n, lang: EN ? 'th' : '', action: 'open-company'})), {unit: L(unitTh, unitEn)});
 }
-function seriesBlocks(series, key) {
+/**
+ * The yearly VAT chart of the country or a province. The monthly registrations and dissolutions moved to the trend
+ * family in 0.6.0 (js/panel-trend.js, read by the shared trend module); `withEvents` draws the chart of 0.5.x here only
+ * when the page's trend file did not arrive, so the months are never lost with it.
+ */
+function seriesBlocks(series, key, {withEvents = false} = {}) {
   if (!series) return section(L('อนุกรมเวลา', 'Time series'), `<p class="hint">${esc(L('ยังไม่มีอนุกรมเวลาในรุ่นนี้', 'No time series in this release yet'))}</p>`);
   let out = '';
   const dbd = series.dbd, vat = series.vat;
   let dbdRec = key ? dbd?.byProvince?.[key] : dbd?.national;
-  if (dbd?.months?.length && dbdRec) {
+  if (withEvents && dbd?.months?.length && dbdRec) {
     // a province series starts where the province files start (earlier months exist only as national totals)
     const first = Math.max(0, dbdRec.new.findIndex((v, i) => Number.isFinite(v) || Number.isFinite(dbdRec.closed[i])));
     const months = dbd.months.slice(first);
@@ -135,7 +143,7 @@ export function renderCountry(c) {
   ]));
   parts.push(scope());
   parts.push(benchmark(c.series, 'TH', N.entities));
-  parts.push(seriesBlocks(c.series, ''));
+  parts.push(seriesBlocks(c.series, '', {withEvents: !c.trend}));
   parts.push(foundedBlock(c.listsMeta?.founded, null));
   const ranked = [...index.provinces].sort((a, b) => valueOf(m.key, b) - valueOf(m.key, a)).slice(0, 10);
   parts.push(section(L(`10 จังหวัดที่มี${m.th}มากที่สุด`, `Top 10 provinces by ${m.en.toLowerCase()}`),
@@ -146,6 +154,8 @@ export function renderCountry(c) {
   parts.push(section(L('สำนักงานใหญ่ตามรูปแบบนิติบุคคล', 'Head offices by legal form'), formsBlock(N.forms, N.hq)));
   if (N.unassigned) parts.push(`<p class="hint">${esc(L(`จัดเข้าตำบล/แขวงไม่ได้ ${num(N.unassigned.subdistrict)} แถว (ชื่อแขวงเดิมของบางบอนและบางนาที่ถูกแบ่งใหม่) นับในระดับเขตแทน · ไม่มีจังหวัด ${num(N.unassigned.province)} แถว`,
     `${num(N.unassigned.subdistrict)} rows have no subdistrict (old khwaeng names of Bang Bon and Bang Na that were split) and count at district level · ${num(N.unassigned.province)} row has no province`))}</p>`);
+  if (c.trend) parts.push(toTrend());
+  parts.push(actionBar({kind: 'country'}));
   parts.push(provenance());
   return parts.join('');
 }
@@ -183,13 +193,15 @@ export function renderProvince(c, id) {
   parts.push(section(L(`${id === 'BKK' ? 'เขต' : 'อำเภอ'}ที่มี${m.th}มากที่สุด`, `Districts with the most ${m.en.toLowerCase()}`),
     barList(ds.slice(0, 8).map(d => ({id: d.code, name: districtName(d), lang: EN && !d.en ? 'th' : '', value: valueOf(m.key, d), action: 'open-district'})), {unit: unitWord(m)}),
     ds.length > 8 ? esc(L(`ทั้งหมด ${num(ds.length)} ${id === 'BKK' ? 'เขต' : 'อำเภอ'} ดูได้ในรายชื่อทั้งหมด`, `All ${num(ds.length)} districts are in the full list`)) : ''));
-  parts.push(seriesBlocks(c.series, id));
+  parts.push(seriesBlocks(c.series, id, {withEvents: !c.trend}));
   parts.push(foundedBlock(c.listsMeta?.founded, id));
   parts.push(`<p class="hint">${esc(L(`รายชื่อนิติบุคคลทุกรายอยู่ในหน้า${id === 'BKK' ? 'เขตและแขวง' : 'อำเภอและตำบล'} · เลือก${id === 'BKK' ? 'เขต' : 'อำเภอ'}ด้านล่างหรือค้นชื่อ`, 'Every juristic person is listed in the district and subdistrict views · choose a district below or search a name'))}</p>`);
   parts.push(buildingsSection(c.buildings?.byProvince.get(id)));
   parts.push(section(L('สำนักงานใหญ่ในจังหวัดที่มีสถานประกอบการมากที่สุด', 'Head offices here with the most establishments'), companiesList(p.topHQ)));
   parts.push(section(L('นิติบุคคลที่มีสาขาในจังหวัดมากที่สุด', 'Juristic persons with the most branches here'), companiesList(p.topBr, {unitTh: 'สาขา', unitEn: 'branches'})));
   parts.push(section(L('สำนักงานใหญ่ตามรูปแบบนิติบุคคล', 'Head offices by legal form'), formsBlock(p.forms, p.hq)));
+  if (c.trend) parts.push(toTrend());
+  parts.push(actionBar({kind: 'province', province: p.th}));
   parts.push(provenance());
   return parts.join('');
 }
@@ -228,6 +240,8 @@ export function renderDistrict(c, code) {
     parts.push(section(L('สำนักงานใหญ่ที่มีสถานประกอบการมากที่สุด', 'Head offices here with the most establishments'), companiesList(top.hq)));
     parts.push(section(L('นิติบุคคลที่มีสาขาที่นี่มากที่สุด', 'Juristic persons with the most branches here'), companiesList(top.br, {unitTh: 'สาขา', unitEn: 'branches'})));
   }
+  if (c.trend) parts.push(toTrend());
+  parts.push(actionBar({kind: 'area', place: districtName(d, {word: true}), province: provinceName(p)}));
   parts.push(areaListsShell());
   parts.push(provenance());
   return parts.join('');
@@ -286,6 +300,8 @@ export function renderUnit(c, i) {
     parts.push(section(L('นิติบุคคลที่มีสาขาที่นี่มากที่สุด', 'Juristic persons with the most branches here'), companiesList(top.br, {unitTh: 'สาขา', unitEn: 'branches'})));
   } else if (!c.frameReady) parts.push(`<p class="hint">${esc(L('กำลังโหลดรายชื่อนิติบุคคล…', 'Loading the juristic persons…'))}</p>`);
   parts.push(section(L('สำนักงานใหญ่ตามรูปแบบนิติบุคคล', 'Head offices by legal form'), formsBlock(u.forms[i], u.hq[i])));
+  if (c.trend) parts.push(toTrend());
+  parts.push(actionBar({kind: 'area', place: `${unitName(index, i, {word: true})} ${districtName(d, {word: true})}`, province: provinceName(p)}));
   parts.push(areaListsShell());
   parts.push(provenance());
   return parts.join('');
@@ -314,6 +330,7 @@ export function renderCompany(c, co) {
   if (mine?.length) parts.push(section(L('อาคารและสถานที่ที่จับคู่ที่อยู่จด VAT ได้', 'Buildings and places matched by registered address'),
     barList(mine.slice(0, 12).map(([b, n]) => ({id: b.id, name: buildingName(b), sub: kindWord(b.kind), value: n, lang: EN && !b.nameEn ? 'th' : '', action: 'open-building'})), {unit: L('แห่ง', 'establishments')})));
   parts.push(`<p class="hint">${esc(L('หนึ่งสถานประกอบการคือหนึ่งรหัสสาขาที่จด VAT เช่น ร้านสาขาหรือจุดบริการ ไม่ใช่จำนวนพนักงานหรือยอดขาย', 'One establishment is one VAT branch number, such as a shop or a service point; not staff or sales'))}</p>`);
+  parts.push(actionBar({kind: 'company', name: co.n}));
   parts.push(`<p><button type="button" class="btn quiet" data-action="close-company">${esc(L('ปิดนิติบุคคลนี้', 'Close this juristic person'))}</button></p>`);
   parts.push(provenance());
   return parts.join('');
@@ -398,6 +415,7 @@ export function renderBuilding(c, b) {
     loading: esc(L('กำลังวาดอาคารรอบสถานที่…', 'Drawing the buildings round the place…')),
   }[sc.how || 'loading'] || '';
   if (basis) parts.push(`<p class="hint">${basis}</p>`);
+  parts.push(actionBar({kind: 'building', name: buildingName(b), place: d ? districtName(d, {word: true}) : '', province: p ? provinceName(p) : '', point: {lat: b.lat, lon: b.lon}}));
   parts.push(`<p><button type="button" class="btn quiet" data-action="close-building">${esc(place ? L('ปิดสถานที่นี้', 'Close this place') : L('ปิดอาคารนี้', 'Close this building'))}</button></p>`);
   parts.push(buildingProvenance());
   return parts.join('');
@@ -562,11 +580,19 @@ export function industryBlock(ind, ui = {}) {
   return `${head}<div class="co-tabs co-year-tabs" role="group" aria-label="${esc(L('เลือกปีของประเภทธุรกิจ', 'Choose the year of the industries'))}">${buttons}</div>${table}${capLine}<p class="hint">${esc(notes.join(' · '))}</p>`;
 }
 
-/** The area's series, tabs, filter, order and the first rows (model: js/app.js#areaModel). */
+/**
+ * The area's series, tabs, filter, order and the first rows (model: js/app.js#areaModel). The series follow the family
+ * of measures on view (0.6.0): with the registrations and dissolutions, a subdistrict's years and the industries of the
+ * year (a district's months are read in the trend section above its list, js/panel-trend.js); with the counts, the VAT
+ * years and the founding years. Without the page's trend file the counts keep the registrations too, as 0.5.x did.
+ */
 export function areaListsBody(c, m) {
   const {series: s, view, ui, district} = m;
   const parts = [];
-  parts.push(`<div class="co-area-series">${eventsBlock(m.events, m.key || '')}${industryBlock(m.industry, ui)}<h4 class="co-area-h">${esc(L('สำนักงานใหญ่และสาขาตามปีที่เริ่มจด VAT', 'Head offices and branches by the year VAT began'))}</h4>
+  const trendFamily = c.family === 'trend';
+  const events = !trendFamily && c.trend ? '' : `${district && c.trend ? '' : eventsBlock(m.events, m.key || '')}${industryBlock(m.industry, ui)}`;
+  if (trendFamily) { if (events) parts.push(`<div class="co-area-series">${events}</div>`); }
+  else parts.push(`<div class="co-area-series">${events}<h4 class="co-area-h">${esc(L('สำนักงานใหญ่และสาขาตามปีที่เริ่มจด VAT', 'Head offices and branches by the year VAT began'))}</h4>
 <div class="co-legend"><span><i class="ts-a-key"></i>${esc(L('สำนักงานใหญ่', 'Head offices'))}</span><span><i class="ts-b-key"></i>${esc(L('สาขา', 'Branches'))}</span></div>${stackedYears({years: s.vatYears, a: s.hq, b: s.br, aLabel: L('สำนักงานใหญ่', 'head offices'), bLabel: L('สาขา', 'branches')})}
 <p class="hint">${esc(L('วันที่กรมสรรพากรอนุมัติการจด VAT ของแต่ละแห่งที่ยังอยู่ในรายชื่อ ไฟล์ 13 พ.ย. 2569 (ปี 2535 รวมที่จดตั้งแต่เริ่มใช้ VAT) · ไม่มีวันจดเลิก VAT ในไฟล์นี้', 'The day the Revenue Department approved each VAT registration still on the list, file of 13 Nov 2026 (1992 includes those registered when VAT began) · this file has no VAT deregistration dates'))}</p>
 <h4 class="co-area-h">${esc(L('สำนักงานใหญ่ตามปีที่จดทะเบียนจัดตั้ง', 'Head offices by the year they were founded'))}</h4>
@@ -618,6 +644,7 @@ export function focusCard(c, ent, hq) {
     lines.push(`<h4 class="co-area-h">${esc(L('สาขา', 'Branches'))}</h4><ul class="co-tenants">${items}</ul>`);
   }
   if (ent.est >= 10) lines.push(`<p><button type="button" class="btn" data-action="open-company" data-id="${esc(ent.id)}">${esc(L(`ดูสถานประกอบการทั้ง ${num(ent.est)} แห่งตามจังหวัด`, `See all ${num(ent.est)} establishments by province`))}</button></p>`);
+  lines.push(actionBar({kind: 'company', name: ent.name}));
   lines.push(`<p><button type="button" class="btn quiet" data-action="close-focus">${esc(L('ปิดนิติบุคคลนี้', 'Close this juristic person'))}</button></p>`);
   return `<section class="section co-focus" aria-label="${esc(L('นิติบุคคลที่เลือก', 'The juristic person chosen'))}">${lines.join('')}</section>`;
 }
@@ -633,7 +660,8 @@ export function tableRows(c) {
 export function renderTable(c, rows, {page = 0, size = 50} = {}) {
   return rows.slice(page * size, page * size + size).map((r, k) => {
     const rank = page * size + k + 1;
-    const act = r.kind === 'P' ? 'open-province' : 'open-unit';
-    return `<tr><td class="data-number">${num(rank)}</td><td><button type="button" class="link-button" data-action="${act}" data-id="${esc(r.id)}"${r.kind === 'S' ? nameAttr(r.en) : ''}>${esc(r.name)}</button>${r.sub ? `<span class="table-sub"${EN ? KEEP_TH : ''}>${esc(r.sub)}</span>` : ''}</td><td class="data-number">${num(r.value)}</td></tr>`;
+    const act = r.kind === 'P' ? 'open-province' : r.kind === 'D' ? 'open-district' : 'open-unit';
+    // 0.6.0: a row of the trend family carries its own words (a signed percentage, or the two counts under a small base)
+    return `<tr><td class="data-number">${num(rank)}</td><td><button type="button" class="link-button" data-action="${act}" data-id="${esc(r.id)}"${r.kind === 'P' ? '' : nameAttr(r.en)}>${esc(r.name)}</button>${r.sub ? `<span class="table-sub"${EN ? KEEP_TH : ''}>${esc(r.sub)}</span>` : ''}</td><td class="data-number">${r.text != null ? esc(r.text) : num(r.value)}</td></tr>`;
   }).join('');
 }

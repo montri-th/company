@@ -358,3 +358,51 @@ Claude asked on 2026-12-14 at about 01:25, VERBATIM: “จะเติมกล
   31_YOLK_AREA_GROUPS_R2, equal the recount of the r6 coded table (tab 30: 8,356 areas with a count; tab 31: 40,236
   groups with a count); Yolk MCP carries the same rows before the page goes out.
 
+## 16. Where registrations rise and fall — the trend files (0.6.0)
+
+At the owner's request (2026-12-24): the page opens on the direction of new registrations, and every area level reads the
+family's trend panel.
+
+- **Files**: `data/trend/companies.json` — the family contract `citymeter-trend/1`, measure `companies`, a flow of two
+  parts (`new` จดใหม่, `dissolved` เลิก), the country and the 77 provinces, Jan 2020–Nov 2026 (78 areas, 12,948 points);
+  `data/trend/companies-district-readings.json` — `citymeter-company-readings/1`, the reading of each of the 928
+  districts (`[new.latest, new.base, new.state, dissolved.latest, dissolved.base, dissolved.state]`, the months compared
+  stated once in `windows`), so the country view can colour and rank districts without reading 77 files. Both are written
+  only by `scripts/build/trend.mjs` from `data/series.json`, `data/events/` and `data/index.json` (no network);
+  `--check` builds them again and compares the bytes.
+- **Source and unit** (Observed fact, as §5 and §11): every juristic person registered or dissolved at DBD, not only VAT
+  registrants, in the province and district of the head office at registration. Never add it to a VAT count. The country
+  keeps DBD's national totals (2020–2021 from the monthly reports, from Jan 2022 from the monthly event files); a province
+  reads the department's provincial totals in 2020–2021 and, from Jan 2022, its districts plus its events that name no
+  district; a district has months from Jan 2022 (`data/events`).
+- **Reading rule** (the shared module `js/shell/trend.js`, rule `monthly-12v12`): the latest 12 months against the 12
+  before, only the months measured in both years, at least 22 of the 24 measured; a change within ±2 % is “flat”; a
+  percentage only between two positive counts. Each part is read to its own last counted month: registrations to Nov 2026
+  (Dec 2025–Nov 2026 against Dec 2024–Nov 2025); the dissolutions of provinces and districts to Oct 2026 (Nov 2025–Oct
+  2026 against Nov 2024–Oct 2025) because Nov 2026 is blank there (§11); the country's dissolutions keep DBD's national
+  figure to Nov 2026. Beside a province, the country is read over the province's own months.
+- **A district is read as its province is**: the page turns a province's months file into the same contract in memory
+  (`js/trend-data.js` `eventsTrendDoc`); the province of that document equals the province of the trend file in every
+  month from Jan 2022 and in its reading (`tests/trend-view.test.js`).
+- **Small base (this page's rule)**: where the 12 months before held fewer than 20 (`PCT_MIN_BASE`), an area carries no
+  percentage, no colour (LDS EVID-05 `suppressed`: the soft surface with a dashed edge) and no rank — its two counts are
+  shown, and the trend panel gives the difference as a count. Registrations: 520 of the 928 districts (6,245 of the 86,917
+  registrations placed in a district in the latest 12 months, 7.19 %) and no province (the smallest base is 61, Mae Hong
+  Son); dissolutions: one province (Mae Hong Son, 19 → 35).
+- **Gates** (build, the run stops otherwise): the 77 provinces are those of `data/index.json`; the provinces add up to
+  the national series except in the known months, kept as both sources give them — registrations Feb 2021 (the provinces
+  20 more), Oct 2023, Nov 2023 and Sep 2024 (1 fewer), dissolutions Dec 2022 (1,115 more, §11); a blank month is a month
+  `data/events` names as not fully counted; every province of `data/events` equals `data/series.json` from Jan 2022 (0
+  differences); 928 districts are read, each part over the same months in every district, 12 pairs of months.
+- **Result** (Observed fact, the files of this release): the country 86,952 registrations against 84,441 (+3.0 %, up;
+  above the same month a year earlier in 7 of 12 months) and 25,212 dissolutions against 22,736 (+10.9 %); provinces by
+  registrations: 55 up, 9 flat, 13 down; by dissolutions: 46 up, 7 flat, 23 down, 1 small base; districts by
+  registrations: 231 up, 30 flat, 147 down, 520 small base.
+- **Checks**: the hub's `scripts/check-trend.mjs data/trend/companies.json` — OK, 78 areas, 12,948 points (2026-12-24);
+  `tests/trend-view.test.js` (the rebuild, the contract, the district recount, the figures above, the small-base rule).
+- **Another copy of the source** (Observed fact, compared 2026-12-24): Administrative Area's trend file of the same DBD
+  series differs from this repository's in April 2023 (the registrations of 46 of the 77 provinces) and in Bangkok's
+  dissolutions of Dec 2022 (1,015 there, 2,130 here). It is reported to the time-series work; this page reads only its
+  own files.
+- **Not in the files**: no forecast and no cause — an increase or a decrease is what was counted; a subdistrict has
+  years only (§11), so no direction is read below a district.

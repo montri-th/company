@@ -8,16 +8,25 @@
  *   subdistrict  one ตำบล/แขวง                                                           at=ABBR/S/<6 digits>
  *   a juristic person (n=company:<13 digits>): the provinces filled by its establishments
  * Colours: the LDS `count` family on 41 samples by rank among the areas on screen; 3D raises the same colours as columns.
+ *
+ * 0.6.0 · two families of measures, switched on the map (js/measures.js): “เพิ่มหรือลด” — juristic persons registered and
+ * dissolved at the Department of Business Development, the latest 12 months against the 12 before, for the provinces and
+ * the districts (a change in percent on the LDS `delta` family, a count on `count`; in 3D the height is the count) — and
+ * “มีกี่แห่ง”, the VAT establishments of 0.5.x. The switch drives the map, its labels, the finding, the rankings, the tray
+ * “เปรียบเทียบพื้นที่” under the map and the panel (js/panel-trend.js, read by the shared trend module).
  */
 import {THAILAND, MIN_ZOOM, thailandShift} from './bounds.js';
 import {registerDataNames, keepDataNames} from './lang.js';
 import {decodeIndex, decodeCompanies, search, unitValue, valueOf} from './model.js';
-import {MEASURES, DEFAULT_MEASURE, measureOf, nameOf, unitWord, L, isEnglish} from './measures.js';
+import {MEASURES, FAMILIES, DEFAULT_MEASURE, FAMILY_DEFAULT, STOCK_MEASURE, measureOf, isTrend, nameOf, unitWord, L, isEnglish} from './measures.js';
 import {renderCountry, renderProvince, renderDistrict, renderUnit, renderCompany, renderBuilding, buildingName, tableRows, renderTable, esc, num, provinceName, districtName, unitName,
   areaListsBody, listResults, focusCard, areaWhere} from './panel.js';
 import {createListStore, rowsIn, rowOf, listView, areaSeries, queryKey, PAGE, areaEvents, areaIndustry} from './lists.js';
+import {renderCountryTrend, renderProvinceTrend, renderDistrictTrend, renderUnitTrend, trendTableRows, trendFinding, figureText, SHORT} from './panel-trend.js';
+import {TREND_FILE, READINGS_FILE, validTrend, decodeReadings, eventsTrendDoc, readingOf, changePct, PCT_MIN_BASE} from './trend-data.js';
+import {compareView} from './compare.js';
 import {rampFor, rampLegendHTML} from './scales.js';
-import {installLayers, setUnitOutlines, paintStates, flag, installAreaLabels, setColumns, setBuildings, quietPins, cssVar, SOURCES, LAYERS, BUILDING_CLOSE, FILL_MAX_ZOOM} from './maplayers.js';
+import {installLayers, setUnitOutlines, paintStates, flag, installAreaLabels, setColumns, setBuildings, quietPins, cssVar, SOURCES, LAYERS, BUILDING_CLOSE, BUILDING_MIN_ZOOM, FILL_MAX_ZOOM} from './maplayers.js';
 import {installMassing, outerRings} from './massing.js';
 import {joinBuildings, buildingsAtPoints, nearestBuilding, interiorOf} from './shell/building-join.js';
 import {createBuildingUnitStore, cmTileUrl, CM_ATTRIBUTION} from './shell/building-units.js';
@@ -46,14 +55,20 @@ const state = {
   frames: new Map(), framesLoading: new Map(), shownFrame: '',
   map: null, loaded: false, mapTheme: '', view3d: false, budget: mapBudget(),
   provinceLabels: null, unitLabels: null, hoverProvince: null, hoverUnit: null, selUnit: null, openProvince: null,
-  tableOpen: false, page: 0, lastFit: '', legend: null, fills: {p: new Map(), u: new Map()},
+  tableOpen: false, page: 0, lastFit: '', legend: null, fills: {p: new Map(), u: new Map(), d: new Map()},
   buildings: null, buildingsLoading: null, buildingId: '', buildingLabels: null, hoverBuilding: null, selBuilding: null, columnsClose: false,
   // 0.4.0 · the open place in 3D, drawn the family's way (Office, Hospital): massing, CityMETER units, join, x-ray, camera
   tileTemplate: '', massing: null, xray: null, buildingUnits: null, join: null, scene: null, sceneSig: '', framed: '', userCamera: false,
-  placeReach: null, massingFor: '', massingRead: '', framedFor: '', refits: 0, framedBox: null, legendClose: false,
+  placeReach: null, massingFor: '', massingRead: '', framedFor: '', refits: 0, framedBox: null, legendClose: false, legendPins: false,
   // 0.4.8 · every establishment of an area, the name search, the juristic person opened from them (data/lists)
   lists: null, listsMeta: null, listMulti: new Set(), area: null, listUI: {key: '', tab: 'hq', filter: '', sort: 'name', shown: PAGE},
   focusId: '', focus: null,
+  // 0.6.0 · registrations and dissolutions over time: the page's trend file and its readings (the country and the
+  // provinces), the readings of every district, each open province's months as a trend document, and what the reader
+  // chose in the panel (the range chip, the group listed) and under the map (the tray and its tab)
+  trend: null, trendAreas: new Map(), districts: null, eventsDocs: new Map(), eventsRaw: new Map(), eventsFailed: new Set(),
+  trendChip: '', trendGroup: '', lastOfFamily: {...FAMILY_DEFAULT}, districtLabels: null, districtCenters: new Map(),
+  insightsOpen: false, compareTab: 'areas',
 };
 
 /* ---------- address ---------- */
@@ -94,6 +109,8 @@ function restore(own) {
   state.level = unit >= 0 ? 'unit' : d ? 'district' : province ? 'province' : 'country';
   const m = own.get('metric');
   state.measure = MEASURES.some(x => x.key === m) ? m : DEFAULT_MEASURE;
+  state.lastOfFamily[measureOf(state.measure).family] = state.measure;
+  state.trendGroup = '';
   // A place opens in 3D unless the address asks for 2D (0.4.0: as the family's Office and Hospital); the areas keep 2D by default.
   state.view3d = own.get('view3d') === '1' || (Boolean(own.get('building')) && own.get('view3d') !== '0');
   state.tableOpen = own.get('view') === 'table';
@@ -122,10 +139,23 @@ function restore(own) {
 }
 
 /* ---------- context ---------- */
-const measure = () => measureOf(state.measure);
-const ctx = () => ({index: state.index, measure: measure(), level: state.level, province: state.province, district: state.district, unit: state.unit,
+/** The measure on view: a trend measure only while the page's trend file is in (without it the counts of 0.5.x stand). */
+const measure = () => { const m = measureOf(state.measure); return isTrend(m) && !state.trend ? measureOf(STOCK_MEASURE) : m; };
+const trendOn = () => isTrend(measure()) && !state.company;
+/** The name a trend document's area reads under: ประเทศไทย, the province, เขต/อำเภอ and the district (English where it exists). */
+function trendName(at) {
+  if (at === 'TH') return L('ประเทศไทย', 'Thailand');
+  const m = /^[A-Z]{2,4}\/D\/(\d{4})$/.exec(String(at));
+  if (m) return districtName(state.index.districtByCode.get(m[1]), {word: true}) || at;
+  return provinceName(state.index.provinceById.get(at)) || at;
+}
+/** What the trend panels read; null until the page's trend file is in (the counts then keep their charts of 0.5.x). */
+const trendCtx = () => (state.trend ? {doc: state.trend, areas: state.trendAreas, districts: state.districts,
+  eventsDoc: state.eventsDocs.get(state.province) || null, eventsFile: state.eventsRaw.get(state.province) || null, eventsFailed: state.eventsFailed.has(state.province),
+  chip: state.trendChip, group: state.trendGroup, nameOf: trendName} : null);
+const ctx = () => { const m = measure(); return {index: state.index, measure: m, family: m.family, level: state.level, province: state.province, district: state.district, unit: state.unit,
   company: state.company, series: state.series, frame: state.frames.get(state.province) || null, frameReady: state.frames.has(state.province),
-  buildings: state.buildings, companiesById: state.companies?.byId || null, scene: state.scene, listsMeta: state.listsMeta});
+  buildings: state.buildings, companiesById: state.companies?.byId || null, scene: state.scene, listsMeta: state.listsMeta, trend: trendCtx()}; };
 /** Every place point [lon, lat] and site point: the massing keeps the CityMETER building that holds one where no OSM
  *  building does (D36). Recomputed when data/buildings.json arrives. */
 function placePoints() {
@@ -155,6 +185,7 @@ function applyTheme() {
 /* ---------- levels ---------- */
 function go(level, {province = '', district = '', unit = -1, keepFocus = false} = {}) {
   state.level = level; state.province = province; state.district = district; state.unit = unit; state.page = 0;
+  state.trendGroup = '';
   if (level !== 'country') { state.company = null; state.companyId = ''; }
   if (!keepFocus) { state.focusId = ''; state.focus = null; }
   state.buildingId = '';
@@ -192,6 +223,22 @@ function afterPanel() {
   if (openBuildingRecord() || state.company) return;
   fillFocus();
   fillArea();
+  fillTrend();
+}
+/**
+ * The months of the open district (0.6.0): its province's file of 0.5.0 read once and turned into a trend document
+ * (js/trend-data.js `eventsTrendDoc`), then the panel is drawn again with the shared trend panel in it. A failed file
+ * is said in the panel and the rest still works.
+ */
+async function fillTrend() {
+  if (!trendOn() || !state.trend || (state.level !== 'district' && state.level !== 'unit')) return;
+  const p = state.province;
+  if (state.eventsDocs.has(p) || state.eventsFailed.has(p)) return;
+  let file = null;
+  try { file = await loadEventsFile(state.index.provinceById.get(p)); } catch (e) { partial('data/events'); console.warn('Area months', p, e); }
+  const doc = file ? eventsTrendDoc(file, state.trend) : null;
+  if (doc) { state.eventsRaw.set(p, file); state.eventsDocs.set(p, doc); } else state.eventsFailed.add(p);
+  if (state.province === p && trendOn() && (state.level === 'district' || state.level === 'unit') && !openBuildingRecord()) redrawPanel();
 }
 async function fillArea() {
   const key = areaKey();
@@ -222,16 +269,20 @@ async function fillArea() {
 /** DBD registrations and dissolutions of a district or a subdistrict (data/events/<ABBR>.json, one file a province, 0.5.0);
  * never rejects: a failed file gives {failed: true} and the list still draws. */
 const eventsFiles = new Map();
-function loadEvents(key) {
-  const p = state.index?.provinceByCode.get(String(key).slice(0, 2));
-  if (!p) return Promise.resolve(null);
+/** One province's file (`p` its record of the index), fetched once; a failed read may be tried again. */
+function loadEventsFile(p) {
   if (!eventsFiles.has(p.id)) {
     eventsFiles.set(p.id, fetchJSON(`data/events/${p.id}.json${V}`, {timeout: 45000}).then(j => {
       if (!j || j.p !== p.id || !Array.isArray(j.months) || !j.d || !j.s) throw new Error(`Invalid data/events/${p.id}.json`);
       return j;
     }).catch(e => { eventsFiles.delete(p.id); throw e; }));
   }
-  return eventsFiles.get(p.id).then(file => areaEvents(file, key)).catch(e => { partial('data/events'); console.warn('Area events', key, e); return {failed: true}; });
+  return eventsFiles.get(p.id);
+}
+function loadEvents(key) {
+  const p = state.index?.provinceByCode.get(String(key).slice(0, 2));
+  if (!p) return Promise.resolve(null);
+  return loadEventsFile(p).then(file => areaEvents(file, key)).catch(e => { partial('data/events'); console.warn('Area events', key, e); return {failed: true}; });
 }
 /** The same events by TSIC section and the registered capital of each year (data/industry/<ABBR>.json, 0.5.1); never rejects. */
 const industryFiles = new Map();
@@ -339,27 +390,51 @@ function focusEntity(id) {
 }
 
 function setMeasure(key) {
-  if (!MEASURES.some(x => x.key === key)) return;
-  state.measure = key; state.page = 0;
+  const m = MEASURES.find(x => x.key === key);
+  if (!m || (isTrend(m) && !state.trend)) return;
+  state.measure = key; state.page = 0; state.trendGroup = '';
+  state.lastOfFamily[m.family] = key;
   $('measure').value = key;
   update();
 }
+/** The switch on the map: the family's measure the reader last used, or the one the family opens on. */
+function setFamily(key) {
+  if (!FAMILIES.some(f => f.key === key) || measure().family === key) return;
+  setMeasure(state.lastOfFamily[key] || FAMILY_DEFAULT[key]);
+}
 
 /* ---------- render ---------- */
+/** The panel of the view on screen: the trend family has its own panels (js/panel-trend.js), a place and a juristic person keep theirs. */
+function panelHTML(c) {
+  const building = openBuildingRecord();
+  if (building) return renderBuilding(c, building);
+  if (state.company) return renderCompany(c, state.company);
+  const trend = c.family === 'trend';
+  if (state.level === 'unit') return trend ? renderUnitTrend(c, state.unit) : renderUnit(c, state.unit);
+  if (state.level === 'district') return trend ? renderDistrictTrend(c, state.district) : renderDistrict(c, state.district);
+  if (state.level === 'province') return trend ? renderProvinceTrend(c, state.province) : renderProvince(c, state.province);
+  return trend ? renderCountryTrend(c) : renderCountry(c);
+}
+/** Draw the panel again where the reader is (a file arrived, a range chip or a group was pressed): the scroll stays. */
+function redrawPanel({focus = ''} = {}) {
+  const view = $('panel-view'), y = view.scrollTop;
+  view.innerHTML = panelHTML(ctx());
+  afterPanel();
+  view.scrollTop = y;
+  if (focus) view.querySelector(focus)?.focus({preventScroll: true});
+}
 function update({fit = false, fromHistory = false} = {}) {
   const c = ctx();
   renderCrumbs();
   const view = $('panel-view');
   const building = openBuildingRecord();
-  view.innerHTML = building ? renderBuilding(c, building)
-    : state.company ? renderCompany(c, state.company)
-    : state.level === 'unit' ? renderUnit(c, state.unit)
-    : state.level === 'district' ? renderDistrict(c, state.district)
-    : state.level === 'province' ? renderProvince(c, state.province) : renderCountry(c);
+  view.innerHTML = panelHTML(c);
   afterPanel();
-  $('measure').value = state.measure;
-  $('measure').disabled = Boolean(state.company);
+  // the overview's sheet keeps the heading, the search and the measure; an area's opens on the area (the family's rule)
+  $('panel').dataset.mode = state.level === 'country' && !state.company && !building ? 'overview' : 'area';
+  syncMeasureControls();
   renderTablePanel();
+  renderMapAha(c);
   document.title = pageTitle(building ? buildingName(building) : state.company ? state.company.n
     : state.level === 'unit' ? unitName(state.index, state.unit)
     : state.level === 'district' ? districtName(state.index.districtByCode.get(state.district))
@@ -369,7 +444,41 @@ function update({fit = false, fromHistory = false} = {}) {
   if (state.level !== 'country') ensureFrame(state.province);
   if ((state.level !== 'country' || state.company) && !state.buildings) loadBuildings();
   paintMap({fit});
+  renderInsights();
   refreshScene();
+}
+/** The measure's two controls say the same thing: the select of the panel and the switch on the map. */
+function syncMeasureControls() {
+  const m = measure();
+  $('measure').value = m.key;
+  $('measure').disabled = Boolean(state.company);
+  for (const b of document.querySelectorAll('.metric-switch [data-family]')) {
+    const on = b.dataset.family === m.family;
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on ? 0 : -1;
+    b.disabled = Boolean(state.company) || (b.dataset.family === 'trend' && !state.trend);
+  }
+}
+/** The phone's dock: one line of what the map says, and the way into the panel (wider screens show the panel itself). */
+function renderMapAha(c) {
+  const el = $('map-aha');
+  let html = '';
+  if (!state.company && !openBuildingRecord()) {
+    if (c.family === 'trend') html = trendFinding(c);
+    else if (state.level === 'country') {
+      const bkk = state.index.provinceById.get('BKK'), N = state.index.national;
+      html = bkk && N.hq ? esc(L(`${Math.round(bkk.hq / N.hq * 100)}% ของสำนักงานใหญ่ที่จด VAT อยู่ในกรุงเทพฯ`, `${Math.round(bkk.hq / N.hq * 100)}% of the VAT-registered head offices are in Bangkok`)) : '';
+    } else {
+      const m = c.measure, ix = state.index, u = ix.units;
+      const unit = state.level === 'unit', rec = state.level === 'province' ? ix.provinceById.get(state.province) : ix.districtByCode.get(state.district);
+      const name = unit ? unitName(ix, state.unit, {word: true}) : state.level === 'province' ? provinceName(rec) : districtName(rec, {word: true});
+      const en = unit ? u.en[state.unit] : rec?.en;
+      const v = unit ? unitValue(ix, m.key, state.unit) : valueOf(m.key, rec);
+      html = `<span${EN && !en ? ' lang="th" translate="no"' : ''}>${esc(name)}</span>: ${esc(`${nameOf(m)} ${num(v)} ${unitWord(m)}`)}`;
+    }
+  }
+  el.hidden = !html;
+  el.innerHTML = html ? `<div><h2>${html}</h2></div><button type="button" class="btn" data-action="open-panel">${esc(L('ดูต่อ', 'More'))}</button>` : '';
 }
 function renderCrumbs() {
   const ix = state.index;
@@ -402,12 +511,14 @@ function renderTablePanel() {
   $('open-table').setAttribute('aria-expanded', String(state.tableOpen));
   if (!state.tableOpen) return;
   const c = ctx();
-  const rows = tableRows(c);
+  const trend = trendOn();
+  const rows = trend ? trendTableRows(c) : tableRows(c);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   state.page = Math.min(state.page, pages - 1);
   const m = measure();
   $('results-title').textContent = state.company ? state.company.n
     : state.level === 'country' ? L('77 จังหวัด', '77 provinces')
+    : trend ? `${provinceName(state.index.provinceById.get(state.province))} · ${L(state.province === 'BKK' ? 'เขต' : 'อำเภอ', 'districts')}`
     : state.level === 'province' ? `${provinceName(state.index.provinceById.get(state.province))} · ${L(state.province === 'BKK' ? 'แขวง' : 'ตำบล', 'subdistricts')}`
     : `${districtName(state.index.districtByCode.get(state.district), {word: true})} · ${L(state.province === 'BKK' ? 'แขวง' : 'ตำบล', 'subdistricts')}`;
   $('col-value').textContent = state.company ? L('สถานประกอบการ', 'Establishments') : `${nameOf(m)} (${unitWord(m)})`;
@@ -415,7 +526,40 @@ function renderTablePanel() {
   $('page-label').textContent = `${num(state.page + 1)} / ${num(pages)}`;
   $('prev-page').disabled = state.page === 0;
   $('next-page').disabled = state.page >= pages - 1;
-  $('table-hint').textContent = L('เรียงจากมากไปน้อย · กดชื่อเพื่อเปิดพื้นที่ · ใช้แทนแผนที่ได้ครบ', 'Largest first · press a name to open it · reads everything the map shows');
+  $('table-hint').textContent = trend && m.kind === 'change'
+    ? L(`เรียงจากเพิ่มมากไปลดมาก · พื้นที่ที่ 12 เดือนก่อนไม่ถึง ${PCT_MIN_BASE} ราย ไม่คิดร้อยละ อยู่ท้ายตาราง · กดชื่อเพื่อเปิดพื้นที่`, `From the largest increase · areas with fewer than ${PCT_MIN_BASE} in the 12 months before carry no percentage and come last · press a name to open it`)
+    : L('เรียงจากมากไปน้อย · กดชื่อเพื่อเปิดพื้นที่ · ใช้แทนแผนที่ได้ครบ', 'Largest first · press a name to open it · reads everything the map shows');
+}
+
+/* ---------- the tray under the map: every area of the map as bars (0.6.0, js/compare.js) ---------- */
+function renderInsights() {
+  const trend = trendOn(), country = state.level === 'country';
+  const fills = country ? state.fills.p : trend ? state.fills.d : state.fills.u;
+  const view = compareView(ctx(), {tab: state.compareTab, fills});
+  state.compareTab = view.tab;
+  $('chart-scope').textContent = view.scope;
+  if (!state.insightsOpen) return;
+  const tabs = $('compare-tabs');
+  tabs.hidden = view.tabs.length < 2;
+  tabs.innerHTML = view.tabs.length < 2 ? '' : view.tabs.map(t => `<button role="tab" type="button" id="compare-tab-${t.id}" aria-selected="${t.id === view.tab}" tabindex="${t.id === view.tab ? 0 : -1}" data-action="compare-tab" data-id="${t.id}" aria-controls="chart">${esc(t.label)}</button>`).join('');
+  $('chart').innerHTML = view.html;
+}
+function openInsights(open, {focus = false} = {}) {
+  state.insightsOpen = open;
+  $('insight-content').hidden = !open;
+  $('insights').classList.toggle('is-collapsed', !open);
+  $('toggle-insights').setAttribute('aria-expanded', String(open));
+  $('toggle-insights').textContent = open ? L('ย่อกราฟ', 'Hide chart') : L('เปิดกราฟ', 'Open chart');
+  if (open) { closeMobilePanel(); renderInsights(); }
+  requestAnimationFrame(syncBottomPanel);
+  if (focus) $('toggle-insights').focus({preventScroll: true});
+}
+/** The tray's live height lifts the legend, the dock, the status line, the table and the map's own controls above it (Factory). */
+function syncBottomPanel() {
+  const tray = $('insights');
+  if (!tray) return;
+  document.documentElement.style.setProperty('--bottom-panel-height', `${Math.round(tray.getBoundingClientRect().height)}px`);
+  state.provinceLabels?.layout(); state.unitLabels?.layout(); state.districtLabels?.layout(); state.buildingLabels?.layout();
 }
 
 /* ---------- legend and fills ---------- */
@@ -427,8 +571,65 @@ function diagMeters(b) {
   const dx = (b[2] - b[0]) * 111320 * Math.cos(((b[1] + b[3]) / 2) * Math.PI / 180), dy = (b[3] - b[1]) * 110540;
   return Math.hypot(dx, dy);
 }
+/** “+42.2” · “−27.0”: a legend tick of a change in percent (the unit is in the legend's title). */
+const signed1 = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
+/** A reading of the measure's flow for every area the map colours with a trend measure: provinces, or the districts of the open province. */
+function trendEntries(part) {
+  const ix = state.index;
+  if (state.level === 'country') return ix.provinces.map(p => [p.id, state.trendAreas.get(p.id)?.[part] || null]);
+  return (ix.districtsByProvince.get(state.province) || []).map(d => [d.code, state.districts?.by.get(d.code)?.[part] || null]);
+}
+/**
+ * The fills of a trend measure (0.6.0). A change in percent takes the LDS `delta` family (41 samples by rank on each
+ * side of 0, js/scales.js `buildDivergingRamp`); an area whose base is under PCT_MIN_BASE takes the soft surface with a
+ * dashed line (EVID-05 `suppressed`: the percentage is withheld, the counts are in the label and the panel); an area
+ * that could not be read takes the no-data hatch. A count takes `count`. In 3D every area rises by its count of the
+ * latest 12 months, whichever of the three measures colours it. Inside a province the districts are the areas read:
+ * every subdistrict takes its district's fill.
+ */
+function trendFills(m) {
+  const ix = state.index, country = state.level === 'country';
+  const pf = new Map(), uf = new Map(), df = new Map();
+  const marks = {small: 0, insufficient: 0};
+  const out = country ? pf : df;
+  const bkk = state.province === 'BKK';
+  const areaWord = country ? L('จังหวัด', 'Provinces') : L(bkk ? 'เขต' : 'อำเภอ', 'Districts');
+  if (!country && !state.districts) return {fills: {p: pf, u: uf, d: df}, legend: {model: null, title: `${areaWord} · ${nameOf(m)}`, marks, loading: true}};
+  const entries = trendEntries(m.part);
+  const read = entries.filter(([, r]) => r && r.state !== 'insufficient');
+  const maxH = country ? 260000 : Math.max(4000, diagMeters(ix.provinceById.get(state.province).bbox) * 0.12);
+  const h = heightScale(read.map(([, r]) => r.latest), maxH);
+  let model;
+  if (m.kind === 'change') {
+    const soft = cssVar('--surface-soft', '#E5E9E6');
+    model = rampFor(read.map(([, r]) => changePct(r)).filter(v => v !== null), {scaleId: 'delta', unit: '%', format: signed1});
+    const byValue = new Map(model.levels.map(l => [l.value, l]));
+    for (const [id, r] of entries) {
+      if (!r || r.state === 'insufficient') { out.set(id, {nodata: true}); marks.insufficient++; continue; }
+      const v = changePct(r);
+      if (v === null) { out.set(id, {fill: soft, soft: true, h: h(r.latest)}); marks.small++; } else out.set(id, {fill: byValue.get(v)?.fill, h: h(r.latest)});
+    }
+  } else {
+    model = rampFor(read.map(([, r]) => r.latest).filter(v => v > 0), {scaleId: 'count', unit: unitWord(m), format: v => num(v)});
+    const byValue = new Map(model.levels.map(l => [l.value, l]));
+    for (const [id, r] of entries) {
+      if (!r || r.state === 'insufficient') { out.set(id, {nodata: true}); marks.insufficient++; }
+      else out.set(id, r.latest > 0 ? {fill: byValue.get(r.latest)?.fill, h: h(r.latest)} : {fill: model.zero?.fill, h: 0});
+    }
+  }
+  if (!country) for (const i of ix.unitsByProvince.get(state.province) || []) { const f = df.get(ix.units.d[i]); if (f) uf.set(i, f); }
+  const sample = read[0]?.[1];
+  const to = sample?.span ? monthLabelOf(sample.span.latest[1]) : '';
+  const title = m.kind === 'change' ? `${areaWord} · ${L(`${SHORT[m.part]} 12 เดือนถึง ${to} เทียบ 12 เดือนก่อน`, `${SHORT[m.part].toLowerCase()}, the 12 months to ${to} against the 12 before`)}`
+    : `${areaWord} · ${L(`${SHORT[m.part]} 12 เดือนถึง ${to}`, `${SHORT[m.part].toLowerCase()} in the 12 months to ${to}`)}`;
+  return {fills: {p: pf, u: uf, d: df}, legend: {model, title, marks}};
+}
+const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** '2026-11' → “พ.ย. 2569” · “Nov 2026”. */
+const monthLabelOf = ym => { const [y, mo] = String(ym).split('-').map(Number); return y && mo ? (EN ? `${EN_MONTHS[mo - 1]} ${y}` : `${TH_MONTHS[mo - 1]} ${y + 543}`) : ''; };
 function computeFills() {
   const ix = state.index, m = measure();
+  if (trendOn()) { const t = trendFills(m); state.fills = t.fills; state.legend = t.legend; return; }
   const pf = new Map(), uf = new Map();
   let model = null, title = '';
   if (state.level === 'country') {
@@ -450,13 +651,16 @@ function computeFills() {
     for (const [i, v] of vals) uf.set(i, v > 0 ? {fill: byValue.get(v)?.fill, h: h(v)} : {nodata: false, fill: model.zero?.fill, h: 0});
     title = `${state.province === 'BKK' ? L('แขวง', 'Khwaeng') : L('ตำบล', 'Subdistricts')} · ${nameOf(m)}`;
   }
-  state.fills = {p: pf, u: uf};
-  state.legend = {model, title};
+  state.fills = {p: pf, u: uf, d: new Map()};
+  state.legend = {model, title, marks: {small: 0, insufficient: 0}};
 }
 function renderLegend() {
   const {model, title} = state.legend || {};
   // 0.2.0: where the open province has matched buildings, their own 41-sample key (a different count, a different ramp).
-  const bm = state.buildings?.model, here = state.level !== 'country' && state.buildings?.byProvince.get(state.province)?.length;
+  // 0.6.0: the places' key stands in the legend once the places are on the map (their pins start at BUILDING_MIN_ZOOM),
+  // so the legend of a whole province keys only what the province view draws.
+  state.legendPins = Boolean(state.map && state.loaded && state.map.getZoom() >= BUILDING_MIN_ZOOM);
+  const bm = state.buildings?.model, here = state.level !== 'country' && state.legendPins && state.buildings?.byProvince.get(state.province)?.length;
   const placeTitle = L('อาคารและสถานที่ · สถานประกอบการที่จด VAT (แห่ง)', 'Buildings and places · VAT establishments');
   const how = state.scene?.how;
   const openWord = how === 'near' ? L('อาคารใกล้หมุด', 'Building nearest the pin') : how === 'site' || how === 'area' ? L('อาคารของสถานที่ที่เปิด', 'The open place’s buildings') : L('อาคารที่เปิด', 'The open building');
@@ -471,7 +675,11 @@ function renderLegend() {
     return;
   }
   $('legend-title').textContent = model ? `${title} (${model.unit})` : title || '';
-  $('legend-body').innerHTML = model?.levels?.length ? rampLegendHTML(model) : `<span class="hint">${esc(L('ไม่มีค่าที่นับได้', 'Nothing counted'))}</span>`;
+  const marks = state.legend?.marks || {};
+  // 0.6.0 · the states a trend measure draws beside its ramp, each with its words (never a colour alone)
+  const states = `${marks.small ? `<span class="legend-step legend-state"><i class="legend-soft" aria-hidden="true"></i>${esc(L(`12 เดือนก่อนไม่ถึง ${PCT_MIN_BASE} ราย ไม่คิดร้อยละ`, `Under ${PCT_MIN_BASE} in the 12 months before: no percentage`))}</span>` : ''}${marks.insufficient ? `<span class="legend-step legend-state"><i class="legend-nodata" aria-hidden="true"></i>${esc(L('ข้อมูลยังไม่พอ', 'Not enough data'))}</span>` : ''}`;
+  $('legend-body').innerHTML = state.legend?.loading ? `<span class="hint">${esc(L('กำลังโหลดรายเขตและอำเภอ…', 'Loading the districts…'))}</span>`
+    : `${model?.levels?.length ? rampLegendHTML(model) : `<span class="hint">${esc(L('ไม่มีค่าที่นับได้', 'Nothing counted'))}</span>`}${states}`;
   if (bm?.levels?.length && here) $('legend-body').insertAdjacentHTML('beforeend', `<div class="legend-block co-building-key"><span class="legend-title">${esc(placeTitle)}</span>${rampLegendHTML(bm)}${openKey}</div>`);
   requestAnimationFrame(() => spaceTicks($('map-legend')));
   refitOnNewBox();
@@ -557,7 +765,9 @@ function cameraPadding() {
   const el = $('map');
   const h = el.clientHeight, w = el.clientWidth;
   const dock = (mobilePortrait() ? $('map-dock') : $('map-legend'))?.getBoundingClientRect(), box = el.getBoundingClientRect();
-  const bottom = dock && dock.height ? Math.min(h * 0.45, box.bottom - dock.top + 12) : 24;
+  // the tray under the map (0.6.0) covers the map's foot in full; the legend or the dock above it up to 45% of the map
+  const tray = $('insights')?.getBoundingClientRect().height || 0;
+  const bottom = Math.min(h * 0.72, tray + (dock && dock.height ? Math.min(h * 0.45, Math.max(0, box.bottom - dock.top + 12 - tray)) : 24));
   const sheet = mobilePortrait() && $('panel').classList.contains('is-open') ? $('panel').getBoundingClientRect().height : 0;
   return {top: Math.min(72, h * 0.12), bottom: Math.max(bottom, sheet + 12), left: Math.min(32, w * 0.06), right: Math.min(64, w * 0.1)};
 }
@@ -572,6 +782,8 @@ function renderLabels() {
       title: `${buildingName(b)} · ${num(b.est)} ${L('สถานประกอบการที่จด VAT', 'VAT establishments')}`, center: [b.lon, b.lat], state: 'measured', swatch: b.fill,
       selected: b.id === sel, rank: b.id === sel ? Infinity : b.est})).sort((a, c) => c.rank - a.rank));
   }
+  if (trendOn()) { renderTrendLabels(m); return; }
+  state.districtLabels?.update([]);
   if (state.level === 'country') {
     const items = ix.provinces.map(p => {
       const v = state.company ? (state.company.byProvince.get(p.id) || 0) : valueOf(m.key, p);
@@ -593,6 +805,53 @@ function renderLabels() {
   state.unitLabels.update(items);
 }
 
+/** What a chip and a tip say of an area under a trend measure: a signed percentage, or the count where none is read. */
+function trendValueText(m, r) {
+  if (!r || r.state === 'insufficient') return '';
+  if (m.kind !== 'change') return num(r.latest);
+  const v = changePct(r);
+  return v === null ? num(r.latest) : `${signed1(v)}%`;
+}
+const trendTipText = (m, r) => (!r || r.state === 'insufficient' ? L('ข้อมูลยังไม่พอ', 'Not enough data')
+  : `${SHORT[m.part]} ${figureText(r)}${m.kind === 'change' && changePct(r) === null ? L(` · ฐานต่ำกว่า ${PCT_MIN_BASE} ราย ไม่คิดร้อยละ`, ` · a base under ${PCT_MIN_BASE}: no percentage`) : ''}`);
+/** A point inside each district of a province for its chip: the label point of its subdistrict nearest the district's centre of area. */
+function districtCentres(province) {
+  if (!state.districtCenters.has(province)) {
+    const ix = state.index, u = ix.units, out = new Map();
+    for (const d of ix.districtsByProvince.get(province) || []) {
+      const list = (ix.unitsByDistrict.get(d.code) || []).filter(i => Array.isArray(u.center[i]));
+      let w = 0, x = 0, y = 0;
+      for (const i of list) { const a = u.areaSqm[i] || 1; w += a; x += u.center[i][0] * a; y += u.center[i][1] * a; }
+      if (!w) continue;
+      const cx = x / w, cy = y / w;
+      let best = null, far = Infinity;
+      for (const i of list) { const q = (u.center[i][0] - cx) ** 2 + (u.center[i][1] - cy) ** 2; if (q < far) { far = q; best = u.center[i]; } }
+      out.set(d.code, best);
+    }
+    state.districtCenters.set(province, out);
+  }
+  return state.districtCenters.get(province);
+}
+/** Chips of a trend measure (0.6.0): provinces in the country view, the districts of the open province elsewhere. The
+ *  areas that moved most by count come first, so the chips that fit name where the numbers changed. */
+function renderTrendLabels(m) {
+  const ix = state.index;
+  const rankOf = r => (!r || r.state === 'insufficient' ? -1 : m.kind === 'change' ? Math.abs(r.delta) : r.latest);
+  const item = (id, name, r, fill, extra) => ({id, name, value: trendValueText(m, r), title: `${name} · ${trendTipText(m, r)}`, state: 'measured',
+    swatch: fill?.fill && !fill.soft ? fill.fill : '', rank: rankOf(r), ...extra});
+  state.unitLabels.update([]);
+  if (state.level === 'country') {
+    state.districtLabels?.update([]);
+    state.provinceLabels.update(ix.provinces.map(p => item(p.id, provinceName(p), state.trendAreas.get(p.id)?.[m.part], state.fills.p.get(p.id), {center: p.label})).sort((a, b) => b.rank - a.rank));
+    return;
+  }
+  state.provinceLabels.update([]);
+  const centres = districtCentres(state.province);
+  const list = (ix.districtsByProvince.get(state.province) || []).map(d => item(d.code, districtName(d), state.districts?.by.get(d.code)?.[m.part], state.fills.d.get(d.code),
+    {center: centres.get(d.code), lang: EN && !d.en ? 'th' : '', selected: d.code === state.district, ...(d.code === state.district ? {rank: Infinity} : {})}));
+  state.districtLabels?.update(list.sort((a, b) => b.rank - a.rank));
+}
+
 /* ---------- loading pieces ---------- */
 // citymeter-shell 0.7.1 (2026-12-13): right after a release a large file can take tens of seconds to arrive, so each
 // data file may take at least 90 s before the page gives up on it; the launch card then reloads the page once.
@@ -611,6 +870,8 @@ const PARTIAL = {
   'data/series.json': ['อนุกรมเวลา', 'แผงไม่แสดงกราฟรายเดือนและรายปี', 'Time series', 'The panel shows no monthly or yearly charts'],
   'data/companies.json': ['รายชื่อนิติบุคคลหลายสาขา', 'ค้นหานิติบุคคลไม่ได้ ข้อมูลพื้นที่ยังใช้ได้', 'Multi-branch juristic persons', 'Juristic persons cannot be searched; the areas still work'],
   'data/buildings.json': ['อาคาร', 'แผนที่ไม่แสดงอาคาร 3 มิติ ข้อมูลพื้นที่ยังใช้ได้', 'Buildings', 'The map shows no 3D buildings; the areas still work'],
+  'data/trend': ['จดใหม่และเลิกย้อนหลัง', 'หน้าไม่แสดงว่านิติบุคคลจดใหม่และเลิกเพิ่มหรือลด จำนวนสำนักงานใหญ่และสาขายังใช้ได้', 'Registrations and dissolutions over time', 'The page does not show whether registrations and dissolutions rise or fall; the head offices and branches still work'],
+  'data/trend/districts': ['จดใหม่และเลิกรายเขตและอำเภอ', 'แผนที่ในจังหวัดไม่ระบายสีเขตและอำเภอตามจดใหม่และเลิก ส่วนอื่นยังใช้ได้', 'Registrations and dissolutions by district', 'Inside a province the map does not colour districts by registrations and dissolutions; the rest still works'],
   'data/events': ['จดตั้งและจดเลิกรายพื้นที่', 'แผงอำเภอและตำบลไม่แสดงกราฟจดตั้งและจดเลิก รายชื่อยังใช้ได้', 'Registrations and dissolutions by area', 'District and subdistrict panels show no registration chart; the lists still work'],
   'data/industry': ['ประเภทธุรกิจรายพื้นที่', 'แผงอำเภอและตำบลไม่แสดงประเภทธุรกิจที่จดตั้งและจดเลิก ส่วนอื่นยังใช้ได้', 'Industries by area', 'District and subdistrict panels show no industries of the registrations; the rest still works'],
   frames: ['ขอบตำบลและแขวง', 'บางจังหวัดไม่แสดงขอบตำบล/แขวงบนแผนที่ ตารางยังใช้ได้', 'Subdistrict outlines', 'Some provinces show no subdistrict outlines on the map; the table still works'],
@@ -706,7 +967,7 @@ async function ensureFrame(code) {
     state.framesLoading.delete(code);
     if (state.province === code) {
       paintMap({fit: false});
-      if ((state.level === 'unit' || state.level === 'district') && !state.company && !openBuildingRecord()) { $('panel-view').innerHTML = state.level === 'unit' ? renderUnit(ctx(), state.unit) : renderDistrict(ctx(), state.district); afterPanel(); }
+      if ((state.level === 'unit' || state.level === 'district') && !state.company && !openBuildingRecord()) redrawPanel();
     }
     return json;
   }).catch(e => { state.framesLoading.delete(code); partial('frames'); console.warn('Outlines unavailable', code, e); });
@@ -853,7 +1114,7 @@ function visibleBox() {
   const bar = document.querySelector('.map-toolbar');
   let top = (bar ? bar.getBoundingClientRect().bottom - r.top : 0) + 10;
   let bottom = H - 10;
-  for (const x of [mobilePortrait() ? $('map-dock') : $('map-legend')]) if (shown(x)) bottom = Math.min(bottom, x.getBoundingClientRect().top - r.top - 10);
+  for (const x of [mobilePortrait() ? $('map-dock') : $('map-legend'), $('insights')]) if (shown(x)) bottom = Math.min(bottom, x.getBoundingClientRect().top - r.top - 10);
   if (mobilePortrait() && $('panel').classList.contains('is-open')) bottom = Math.min(bottom, $('panel').getBoundingClientRect().top - r.top - 10);
   let right = W - 12;
   const nav = el.querySelector('.maplibregl-ctrl-top-right');
@@ -919,7 +1180,7 @@ function initMap() {
   state.mapTheme = theme();
   state.budget = mapBudget();
   const map = new maplibregl.Map({container: 'map', bounds: THAILAND, fitBoundsOptions: {padding: 24}, pitch: 0, maxPitch: 70, minZoom: MIN_ZOOM, renderWorldCopies: false,
-    attributionControl: {compact: true, customAttribution: L('ข้อมูล: กรมสรรพากร · ขอบพื้นที่: CityMETER', 'Data: Revenue Department · outlines: CityMETER')},
+    attributionControl: {compact: true, customAttribution: L('ข้อมูล: กรมพัฒนาธุรกิจการค้า · กรมสรรพากร · ขอบพื้นที่: CityMETER', 'Data: Department of Business Development · Revenue Department · outlines: CityMETER')},
     locale: MAP_LOCALE, style: buildMapStyle(state.mapTheme), pixelRatio: budgetPixelRatio(state.budget), maxTileCacheZoomLevels: state.budget.cacheZoomLevels, dragRotate: true});
   state.map = map;
   guardRetainedTiles(map, maplibregl.version);
@@ -935,6 +1196,9 @@ function initMap() {
     verb: L('กดเพื่อเปิดจังหวัด', 'press to open the province'), reservedBottom: reserved, onSelect: id => openProvince(id), maxLabels: 30});
   state.unitLabels = installAreaLabels(map, $('map'), {className: 'neighborhood-label', hostId: 'unit-labels', hostLabel: L('ตำบลและแขวงบนแผนที่', 'Subdistricts on the map'),
     verb: L('กดเพื่อเปิด', 'press to open'), reservedBottom: reserved, onSelect: id => openUnit(id), minZoom: 7.5, maxZoom: 14.5, maxLabels: 30});
+  // 0.6.0 · a trend measure reads districts inside a province: their chips open the district
+  state.districtLabels = installAreaLabels(map, $('map'), {className: 'neighborhood-label district-label', hostId: 'district-labels', hostLabel: L('เขตและอำเภอบนแผนที่', 'Districts on the map'),
+    verb: L('กดเพื่อเปิด', 'press to open'), reservedBottom: reserved, onSelect: id => openDistrict(id), minZoom: 6.5, maxZoom: 14.5, maxLabels: 30});
   state.buildingLabels = installAreaLabels(map, $('map'), {className: 'neighborhood-label building-label', hostId: 'building-labels', hostLabel: L('อาคารบนแผนที่', 'Buildings on the map'),
     verb: L('กดเพื่อเปิดอาคาร', 'press to open the building'), reservedBottom: reserved, onSelect: id => openBuilding(id), minZoom: 14.5, maxLabels: 14});
   map.on('style.load', () => {
@@ -952,7 +1216,7 @@ function initMap() {
   map.on('moveend', keepThailandInView);
   map.on('zoomend', () => { if ((state.level !== 'country' && map.getZoom() >= BUILDING_CLOSE) !== state.columnsClose) applyColumns(); });
   map.on('movestart', e => { if (e.originalEvent) state.userCamera = true; });
-  map.on('zoomend', () => { if ((map.getZoom() >= FILL_MAX_ZOOM) !== state.legendClose) renderLegend(); });
+  map.on('zoomend', () => { if ((map.getZoom() >= FILL_MAX_ZOOM) !== state.legendClose || (map.getZoom() >= BUILDING_MIN_ZOOM) !== state.legendPins) renderLegend(); });
   map.on('click', onMapClick);
   map.on('mousemove', onMapMove);
   map.on('mouseout', clearHover);
@@ -984,6 +1248,7 @@ function trackAttribution(map) {
     panel.classList.toggle('is-legend-lifted', !mobilePortrait() && !folded && box.width > 0 && (clash(legend) || clash(status)));
     state.provinceLabels?.layout();
     state.unitLabels?.layout();
+    state.districtLabels?.layout();
     spaceTicks(legend);
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(set); };
@@ -1036,7 +1301,12 @@ function onMapClick(e) {
   const b = hitBuilding(e.point);
   if (b) { openBuilding(b.id); return; }
   const unit = hitUnit(e.point);
-  if (unit != null && state.index.units.p[unit] === state.province) { openUnit(unit); return; }
+  if (unit != null && state.index.units.p[unit] === state.province) {
+    // a trend measure colours districts: a press opens the district, then a subdistrict inside the open district
+    const d = state.index.units.d[unit];
+    if (trendOn() && d !== state.district) openDistrict(d); else openUnit(unit);
+    return;
+  }
   const code = hitProvince(e.point);
   if (code && (state.level === 'country' || code !== state.province)) openProvince(code);
 }
@@ -1064,13 +1334,19 @@ function onMapMove(e) {
   state.hoverProvince = provinceHover;
   state.map.getCanvas().style.cursor = unit != null || provinceHover ? 'pointer' : '';
   const tip = $('map-tip');
-  if (unit != null) {
+  const trend = trendOn();
+  if (unit != null && trend) {
+    const d = ix.districtByCode.get(ix.units.d[unit]);
+    tip.innerHTML = `<strong${EN && !d?.en ? ' lang="th" translate="no"' : ''}>${esc(districtName(d, {word: true}))}</strong><span>${esc(trendTipText(m, state.districts?.by.get(d?.code)?.[m.part]))}</span>`;
+  } else if (unit != null) {
     const d = ix.districtByCode.get(ix.units.d[unit]);
     tip.innerHTML = `<strong${EN && !ix.units.en[unit] ? ' lang="th" translate="no"' : ''}>${esc(unitName(ix, unit, {word: true}))}</strong><span>${esc(`${districtName(d, {word: true})} · ${nameOf(m)} ${num(unitValue(ix, m.key, unit))} ${unitWord(m)}`)}</span>`;
   } else if (provinceHover) {
     const p = ix.provinceById.get(provinceHover);
     const v = state.company ? (state.company.byProvince.get(p.id) || 0) : valueOf(m.key, p);
-    tip.innerHTML = `<strong>${esc(provinceName(p))}</strong><span>${esc(state.level === 'country' ? `${state.company ? L('สถานประกอบการ', 'Establishments') : nameOf(m)} ${num(v)}` : L('กดเพื่อเปิดจังหวัดนี้', 'Press to open this province'))}</span>`;
+    const text = state.level !== 'country' ? L('กดเพื่อเปิดจังหวัดนี้', 'Press to open this province')
+      : trend ? trendTipText(m, state.trendAreas.get(p.id)?.[m.part]) : `${state.company ? L('สถานประกอบการ', 'Establishments') : nameOf(m)} ${num(v)}`;
+    tip.innerHTML = `<strong>${esc(provinceName(p))}</strong><span>${esc(text)}</span>`;
   }
   if (unit != null || provinceHover) {
     tip.hidden = false;
@@ -1112,6 +1388,11 @@ function onAction(e) {
     case 'close-building': closeBuilding(); break;
     case 'crumb-site': { const x = openBuildingRecord(); if (x) frameBuilding(x); break; }
     case 'open-table': openTable(); break;
+    case 'open-panel': openMobilePanel(); break;
+    case 'set-family': setFamily(id); $('panel-view').scrollTop = 0; break;
+    case 'trend-group': state.trendGroup = state.trendGroup === id ? '' : id; redrawPanel({focus: `[data-action="trend-group"][data-id="${id}"]`}); break;
+    case 'open-insights': openInsights(true, {focus: true}); $('insights').scrollIntoView?.({block: 'nearest'}); break;
+    case 'compare-tab': state.compareTab = id; renderInsights(); document.getElementById(`compare-tab-${id}`)?.focus({preventScroll: true}); break;
     case 'open-help': openHelp(b.dataset.section); break;
     case 'crumb-country': openCountry(); break;
     case 'crumb-province': openProvince(id || state.province); break;
@@ -1200,8 +1481,34 @@ function wireSearch() {
 }
 function wireEvents() {
   document.body.addEventListener('click', onAction);
-  $('measure').innerHTML = MEASURES.map(x => `<option value="${esc(x.key)}">${esc(nameOf(x))}</option>`).join('');
+  // the measures by family; a family whose file did not arrive cannot be chosen
+  $('measure').innerHTML = FAMILIES.map(f => `<optgroup label="${esc(L(f.th, f.en))}"${f.key === 'trend' && !state.trend ? ' disabled' : ''}>${MEASURES.filter(x => x.family === f.key).map(x => `<option value="${esc(x.key)}">${esc(nameOf(x))}</option>`).join('')}</optgroup>`).join('');
   $('measure').addEventListener('change', e => setMeasure(e.target.value));
+  // the switch on the map (a radio group: a press or the arrow keys)
+  const switches = [...document.querySelectorAll('.metric-switch [data-family]')];
+  for (const b of switches) {
+    const f = FAMILIES.find(x => x.key === b.dataset.family);
+    if (f) { b.textContent = L(f.th, f.en); b.title = L(f.titleTh, f.titleEn); }
+    b.addEventListener('click', () => setFamily(b.dataset.family));
+    b.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      const next = switches[(switches.indexOf(b) + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? switches.length - 1 : 1)) % switches.length];
+      if (next.disabled) return;
+      setFamily(next.dataset.family);
+      next.focus();
+    });
+  }
+  // a range chip of the shared trend panel draws the panel again with that window
+  $('panel-view').addEventListener('click', e => {
+    const chip = e.target.closest('[data-trend-chip]');
+    if (!chip) return;
+    state.trendChip = chip.dataset.trendChip;
+    redrawPanel({focus: `[data-trend-chip="${CSS.escape(state.trendChip)}"]`});
+  });
+  $('toggle-insights').onclick = () => openInsights(!state.insightsOpen);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(syncBottomPanel).observe($('insights')); else window.addEventListener('resize', syncBottomPanel);
+  syncBottomPanel();
   $('theme').onchange = applyTheme;
   $('country-map').onclick = openCountry;
   $('fit-map').onclick = fitView;
@@ -1231,13 +1538,26 @@ function wireEvents() {
 /* ---------- start ---------- */
 async function init() {
   try {
-    const [indexJSON, provincesJSON, seriesJSON] = await Promise.all([
+    const [indexJSON, provincesJSON, seriesJSON, trendJSON] = await Promise.all([
       fetchJSON(`data/index.json${V}`),
       fetchJSON(`data/provinces.geojson${V}`).catch(e => { partial('data/provinces.geojson'); console.warn(e); return null; }),
       fetchJSON(`data/series.json${V}`).catch(e => { partial('data/series.json'); console.warn(e); return null; }),
+      // 0.6.0 · the page opens on the registrations: without this file the counts of 0.5.x stand and the page says so
+      fetchJSON(`${TREND_FILE}${V}`).then(j => { if (!validTrend(j)) throw new Error(`Invalid ${TREND_FILE}`); return j; }).catch(e => { partial('data/trend'); console.warn(e); return null; }),
     ]);
     state.index = decodeIndex(indexJSON);
     state.series = seriesJSON;
+    if (trendJSON) {
+      state.trend = trendJSON;
+      state.trendAreas = new Map(['TH', ...state.index.provinces.map(p => p.id)].map(at => [at, readingOf(trendJSON, at)]));
+      fetchJSON(`${READINGS_FILE}${V}`).then(j => {
+        const d = decodeReadings(j);
+        if (!d) throw new Error(`Invalid ${READINGS_FILE}`);
+        state.districts = d;
+        // drawn in place: the reader may already be scrolling the panel or moving the map
+        if (trendOn() && !openBuildingRecord()) { redrawPanel(); renderMapAha(ctx()); renderTablePanel(); paintMap({fit: false}); renderInsights(); }
+      }).catch(e => { partial('data/trend/districts'); console.warn(e); });
+    }
     state.lists = createListStore({fetchJSON, version: RELEASE});
     state.lists.loadMeta().then(m => {
       state.listsMeta = m; state.listMulti = new Set(m.multi || []);
@@ -1273,5 +1593,5 @@ async function startMap() {
   }
 }
 // Developer hook for live checks in a browser console (not an API; may change without notice).
-window.__citymeter = {state, get map() { return state.map; }, update, openProvince, openDistrict, openUnit, openCompany, openCountry, setMeasure, fitView};
+window.__citymeter = {state, get map() { return state.map; }, update, openProvince, openDistrict, openUnit, openCompany, openCountry, setMeasure, setFamily, openInsights, fitView};
 init();
