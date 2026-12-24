@@ -19,6 +19,7 @@ export const LAYERS = Object.freeze({
   provinceFill: 'co-province-fill', provinceHatch: 'co-province-nodata', provinceLine: 'co-province-line', provinceHover: 'co-province-hover',
   provinceSelected: 'co-province-selected', unitFill: 'co-unit-fill', unitHatch: 'co-unit-nodata', unitLine: 'co-unit-line',
   unitHover: 'co-unit-hover', unitSelected: 'co-unit-selected', provinceColumns: 'co-province-3d', unitColumns: 'co-unit-3d',
+  provinceSoft: 'co-province-soft', unitSoft: 'co-unit-soft',
   buildingArea: 'co-building-area', buildingPins: 'co-building-pin',
 });
 /** Places (0.2.0) appear as pins from this zoom; from BUILDING_CLOSE the area columns step aside for the city's 3D buildings. */
@@ -78,6 +79,12 @@ export function installLayers(map, {provinces, buildings = null}) {
     paint: {'line-color': line, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.4, 10, 0.8, 14, 1.4], 'line-opacity': 0.9}});
   map.addLayer({id: LAYERS.provinceLine, type: 'line', source: SOURCES.provinces,
     paint: {'line-color': fs('open', ink, line), 'line-width': ['interpolate', ['linear'], ['zoom'], 4, fs('open', 1.6, 0.5), 9, fs('open', 2.6, 1.1), 14, fs('open', 3.6, 1.6)]}});
+  // 0.6.0 · EVID-05 `suppressed` (a percentage withheld under its base, js/trend-data.js PCT_MIN_BASE): the soft
+  // surface as the fill (set by the page) with a dashed emphasis line, never a class of the scale.
+  const dashed = source => ({type: 'line', source, maxzoom: FILL_MAX_ZOOM,
+    paint: {'line-color': line, 'line-width': 1.4, 'line-dasharray': [2.5, 2], 'line-opacity': fs('soft', 1, 0)}});
+  map.addLayer({id: LAYERS.unitSoft, ...dashed(SOURCES.units)});
+  map.addLayer({id: LAYERS.provinceSoft, ...dashed(SOURCES.provinces)});
   map.addLayer({id: LAYERS.provinceHover, type: 'line', source: SOURCES.provinces,
     paint: {'line-color': hover, 'line-width': 2.4, 'line-opacity': fs('hover', 1, 0)}});
   map.addLayer({id: LAYERS.unitHover, type: 'line', source: SOURCES.units,
@@ -125,14 +132,15 @@ export function setUnitOutlines(map, collection) {
 }
 
 /**
- * Paint states. `fills`: Map id → {fill: HEX | null, nodata: bool}. Every feature not listed is cleared.
- * Province ids are production codes (strings); unit ids are unit indexes (numbers).
+ * Paint states. `fills`: Map id → {fill: HEX | null, nodata: bool, soft: bool, h}. Every feature not listed is cleared.
+ * Province ids are production codes (strings); unit ids are unit indexes (numbers). `soft` (0.6.0) marks an area whose
+ * value is withheld under its threshold: its fill is the soft surface and its outline the dashed line.
  */
 export function paintStates(map, source, ids, fills) {
   if (!map.getSource(source)) return;
   for (const id of ids) {
     const f = fills.get(id);
-    map.setFeatureState({source, id}, {fill: f?.fill || null, filled: Boolean(f?.fill), nodata: Boolean(f?.nodata), h: f?.h || 0});
+    map.setFeatureState({source, id}, {fill: f?.fill || null, filled: Boolean(f?.fill), nodata: Boolean(f?.nodata), soft: Boolean(f?.soft), h: f?.h || 0});
   }
 }
 

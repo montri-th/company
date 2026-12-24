@@ -804,11 +804,8 @@ td.num, th.num { text-align: right; }
    (montri-th/tourism styles.css @8e887ed, unchanged). Colours are theme tokens (assets/theme.css); data colours
    come from js/scales.js and the series tokens. No decorative bracket and no coloured left rail.
    ====================================================================================================== */
-:root { --bottom-panel-height: 0px; }
 .measure-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
 .measure-field select { font-size: 14px; padding: 8px 10px; min-height: 44px; }
-.sheet-actions { margin-top: 8px; display: flex; justify-content: flex-end; }
-.sheet-actions .btn { min-height: 36px; font-size: 12px; }
 .search-results { list-style: none; margin: -4px 0 0; padding: 4px; border: 1px solid var(--border-default); border-radius: var(--radius-sm, 8px); background: var(--surface-raised); max-height: 320px; overflow: auto; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
 .search-results li { margin: 0; }
 .search-results li.hint { padding: 8px 10px; }
@@ -1173,3 +1170,70 @@ table.co-ind { min-width: 0; width: 100%; font-size: 12px; margin: 2px 0 6px; ta
 .co-focus .eyebrow { margin: 0; }
 .co-focus-name { font-size: 17px; line-height: 1.4; margin: 2px 0 4px; overflow-wrap: anywhere; }
 .co-focus p { margin: 6px 0 0; }
+
+/* =================================================================================================
+   0.6.0 · “เพิ่มหรือลด”: registrations and dissolutions against the year before. The tray under the map is the family's
+   (.insights above; its live height is --bottom-panel-height, js/app.js#syncBottomPanel). Data colours are LDS samples
+   set inline by js/app.js and js/compare.js, never with opacity; an arrow or a word stands beside every colour. No
+   decorative bracket and no coloured left rail.
+   ================================================================================================= */
+/* the legend's states of a trend measure: a percentage withheld under its base (EVID-05 suppressed), not enough data */
+.legend-state { flex-direction: row; align-items: center; gap: 6px; min-width: 0; white-space: normal; font-size: 12px; line-height: 1.35; color: var(--text-metadata); }
+.legend-state i { flex: 0 0 18px; width: 18px; height: 10px; }
+.legend-step .legend-soft, .legend-soft { background: var(--surface-soft); border: 1px dashed var(--border-emphasis); }
+.metric-switch button:disabled { opacity: .5; cursor: default; }
+.district-label::before { border-radius: 2px; }
+/* the groups of a finding: one number and one word each; pressed, its areas are listed under the finding */
+.co-groups { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.co-group { flex: 1 1 0; min-width: 76px; min-height: 52px; display: grid; justify-items: start; align-content: center; gap: 1px; padding: 6px 10px; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text-primary); text-align: left; white-space: normal; }
+.co-group:hover { background: var(--surface-alt); }
+.co-group[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-canvas); border-color: var(--text-primary); }
+.co-group:focus-visible, .co-move:focus-visible, .cmp-row:focus-visible { outline: 3px solid var(--interaction-focus-ring); outline-offset: 2px; }
+.co-group-n { font: 600 18px/1.15 var(--font-mono); }
+.co-group-word { font-size: 12px; line-height: 1.3; }
+.co-group-list .section-heading { font-size: 14px; }
+/* an area as a row that opens it: its name, the two counts, the change with its arrow */
+.co-moves { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.co-move { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 10px; width: 100%; min-height: 44px; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; white-space: normal; }
+.co-move:hover { background: var(--surface-alt); }
+.co-move-name { font-size: 13.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
+.co-move-sub { display: block; font-size: 12px; font-weight: 400; color: var(--text-metadata); }
+.co-move-counts { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.co-move-change { min-width: 68px; text-align: right; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.co-move-change.is-small { font-weight: 400; font-size: 12px; color: var(--text-metadata); }
+.co-move-arrow { display: inline-block; margin-right: 4px; font-size: 9px; vertical-align: 1px; }
+.co-switch { margin: 0; }
+.co-switch .btn { width: 100%; min-height: 44px; white-space: normal; }
+.co-parent .aha-headline { font-size: 15px; line-height: 1.5; }
+.trend-section .section-heading { align-items: baseline; }
+.trend-section .section-heading h3 { font-size: 15px; line-height: 1.45; margin: 0; }
+.trend-last { margin: 0; }
+/* the tray's chart: every area as a row that opens it; a change draws from a zero line in the map's own colour */
+.cmp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.cmp-row { display: grid; grid-template-columns: minmax(96px, 168px) minmax(80px, 1fr) 76px 112px; align-items: center; gap: 4px 10px; width: 100%; min-height: 36px; padding: 3px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; white-space: normal; }
+.cmp-row.is-bar { grid-template-columns: minmax(96px, 168px) minmax(80px, 1fr) 92px; }
+.cmp-row:hover { background: var(--surface-alt); }
+.cmp-name { font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; min-width: 0; }
+.cmp-sub { display: block; font-size: 12px; font-weight: 400; color: var(--text-metadata); }
+.cmp-track { display: grid; grid-template-columns: 1fr 1fr; height: 14px; }
+.cmp-track.is-bar { display: block; background: var(--surface-soft); border: 1px solid var(--border-hairline); border-radius: 3px; overflow: hidden; }
+.cmp-track.is-none { display: block; height: 0; border-top: 1px dashed var(--border-emphasis); }
+.cmp-half { display: flex; height: 100%; min-width: 0; }
+.cmp-neg { justify-content: flex-end; border-right: 2px solid var(--text-secondary); }
+.cmp-track i { display: block; height: 100%; min-width: 2px; background: var(--text-secondary); border: 1px solid var(--border-emphasis); box-sizing: border-box; }
+.cmp-track.is-bar i { border: 0; box-shadow: inset -1px 0 0 var(--border-default); }
+.cmp-value { font-size: 13px; font-weight: 600; text-align: right; white-space: nowrap; }
+.cmp-value [aria-hidden="true"] { display: inline-block; margin-right: 4px; font-size: 9px; vertical-align: 1px; }
+.cmp-counts { font-size: 12px; color: var(--text-metadata); text-align: right; white-space: nowrap; }
+#compare-tabs[hidden] { display: none; }
+@media (max-width: 760px) and (orientation: portrait) {
+  /* the dock's legend is one grid (the switch, the title over the ramp): the states of a trend measure take a row of their own */
+  .map-dock .legend-state, .map-dock .co-building-key { grid-column: 1 / -1; }
+  .map-dock .legend-title { grid-column: 2 / -1; }
+  .map-dock .metric-switch button { white-space: nowrap; }
+  .cmp-row, .cmp-row.is-bar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name value" "track counts"; min-height: 44px; row-gap: 2px; }
+  .cmp-row.is-bar { grid-template-areas: "name value" "track track"; }
+  .cmp-name { grid-area: name; } .cmp-track { grid-area: track; } .cmp-value { grid-area: value; } .cmp-counts { grid-area: counts; }
+  .co-move { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name change" "counts counts"; }
+  .co-move-name { grid-area: name; } .co-move-change { grid-area: change; } .co-move-counts { grid-area: counts; }
+}

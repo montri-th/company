@@ -1,6 +1,7 @@
 # CityMETER · Company
 
-VAT-registered juristic persons of Thailand, and since 0.5.2 the other VAT registrants that are not individuals, by
+Where juristic persons of Thailand are registered and dissolved more or less than a year before, by province and
+district (0.6.0), and the VAT-registered juristic persons of Thailand, and since 0.5.2 the other VAT registrants that are not individuals, by
 province, district (อำเภอ/เขต) and subdistrict (ตำบล/แขวง): head offices,
 branches and all establishments from the Revenue Department's list of VAT registrants (file of 13 Nov 2026), the
 Department of Business Development's monthly registrations and dissolutions (Jan 2020–Nov 2026; by district and
@@ -11,6 +12,7 @@ Thai and English (`?lang=en`).
 - Live: https://montri-th.github.io/company/ · https://citymeter.pages.dev/company/
 - Product statement: `PRODUCT_STATEMENT.md` · method: `DATA_METHOD.md` · rules for agents: `AGENTS.md` · handoff: `handoff/`
 - Data build: `scripts/build/README.md` (the research sheet and its exports are never committed)
+- 0.6.0: the page opens on where registrations rise and fall — the map colours provinces and districts by the change of new DBD registrations (the latest 12 months against the 12 before), with registrations and dissolutions in 12 months as counts; the family's trend panel at the country, province and district; a comparison tray under the map; “ถาม Google AI”; the VAT counts of 0.5.x are one press away (`data/trend/`, `scripts/build/trend.mjs`, `DATA_METHOD.md` §16)
 - 0.2.0: 3D buildings — 189 shopping centers and office buildings from the sheet's 37_BUILDING_LINKS, each with the VAT establishments registered at its address (`DATA_METHOD.md` §8, `scripts/build/buildings.py`)
 - 0.3.0: 341 buildings and places with 40_BUILDING_LINKS_R2 (hospitals, hotels, industrial estates, factories, universities, schools, a government office); registered capital tried and held (`DATA_METHOD.md` §9)
 - 0.4.0: places drawn as the Office and Hospital demos draw a venue — the family's 3D buildings, the place in the active-layer colour, research sites as their buildings, industrial estates and campuses as the buildings inside their outline; 342 places

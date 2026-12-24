@@ -2,9 +2,9 @@
   "schemaVersion": "1.0.0",
   "documentType": "product-brief",
   "productId": "citymeter-company",
-  "productVersion": "0.5.9",
-  "releaseTag": "20261223-r1",
-  "updatedOn": "2026-12-14",
+  "productVersion": "0.6.0",
+  "releaseTag": "20261224-r1",
+  "updatedOn": "2026-12-24",
   "liveUrl": "https://montri-th.github.io/company/",
   "familyUrl": "https://citymeter.pages.dev/company/",
   "repository": "https://github.com/montri-th/company",
@@ -25,6 +25,9 @@
     "building or place"
   ],
   "measures": [
+    "newChange",
+    "new12",
+    "closed12",
     "hq",
     "br",
     "est",
@@ -39,9 +42,15 @@
     "dataset": "research.TH.company (company-r1)",
     "source": "Revenue Department, list of VAT registrants (data.rd.go.th vat_taxpayeraddress), file of 13 Nov 2026; DBD monthly event files and reports (data.go.th, opendata.dbd.go.th)",
     "date": "13 Nov 2026 (VAT); Jan 2020–Nov 2026 (DBD monthly; by district and subdistrict from Jan 2022)",
-    "boundary": "CityMETER production province, district and subdistrict outlines"
+    "boundary": "CityMETER production province, district and subdistrict outlines",
+    "trend": {
+      "dataset": "research.TH.company · data/trend/companies.json (citymeter-trend/1) and data/trend/companies-district-readings.json",
+      "source": "Department of Business Development, monthly event files and reports (data.go.th, opendata.dbd.go.th): every juristic person registered or dissolved, not only VAT registrants",
+      "date": "Jan 2020–Nov 2026; districts from Jan 2022; dissolutions of provinces and districts read to Oct 2026 (Nov 2026 not fully counted, left blank)",
+      "boundary": "CityMETER production province and district outlines; the province and district of the head office at registration"
+    }
   },
-  "nonMapReading": "the full list (table) of what the map shows, sorted, every row a link",
+  "nonMapReading": "the table (“ตาราง”, in the tray under the map) of what the map shows, sorted, every row a link; the comparison chart of the same areas; the table behind every trend chart",
   "languages": [
     "th",
     "en"
@@ -57,6 +66,15 @@
     "DBD registrations and dissolutions: the event rows recounted equal tabs 50 and 51 in every cell (0 differences at build); every province from Jan 2022 equals its districts plus its events that name no district",
     "industries of the registrations (0.5.1): every subdistrict-year and every district-year without a blank month adds up over the TSIC sections to the counts of data/events (0 differences at build); a 4-digit objective code gets its leading 0 back (5,456 rows); 37 rows without a usable code show apart, never in a section",
     "company-r4 (0.5.2): the 3,069 VAT establishments of the 9 Thai public banks that company-r1’s name rule left out count in their areas (area codes from the release’s own codes for the same RD names); the recount equals 30_AREA_SUMMARY_R2 and 31_YOLK_AREA_GROUPS_R2 of the companion after the addition; Yolk MCP carries the same rows before the page does",
-    "company-r5 (0.5.2): 16,769 VAT registrants outside the four DBD forms that are not natural persons count as “others”, shown apart in the legal-form bar; no added name is a person’s name; unregistered partnerships and groups of persons show no name; the recount equals tabs 30 and 31 after tab 57_VAT_ADDED_R5"
-  ]
+    "company-r5 (0.5.2): 16,769 VAT registrants outside the four DBD forms that are not natural persons count as “others”, shown apart in the legal-form bar; no added name is a person’s name; unregistered partnerships and groups of persons show no name; the recount equals tabs 30 and 31 after tab 57_VAT_ADDED_R5",
+    "direction of registrations (0.6.0): data/trend/companies.json and data/trend/companies-district-readings.json are what scripts/build/trend.mjs writes (--check, byte for byte); the hub’s check-trend.mjs passes (78 areas, 12,948 points); every province of data/events equals data/series.json from Jan 2022; the 928 districts recount to the readings file",
+    "0.6.0 figures of this release: the country 86,952 registrations against 84,441 (+3.0%); provinces 55 up, 9 flat, 13 down; districts 231 up, 30 flat, 147 down, 520 with a base under 20 (no percentage, no colour, no rank)",
+    "0.6.0 screen: one measure choice drives the map, the legend, the finding, the panel, the comparison chart and the table; the trend panel is the shared module’s output except where the base is under 20 (the difference as a count); English page with no untranslated fixed text; no sideways scroll at 393 px"
+  ],
+  "firstView": {
+    "measure": "newChange",
+    "th": "จดใหม่ เพิ่มหรือลด: นิติบุคคลจดทะเบียนใหม่ 12 เดือนล่าสุดเทียบ 12 เดือนก่อน รายจังหวัดและอำเภอ",
+    "en": "New registrations, change: juristic persons newly registered in the latest 12 months against the 12 before, by province and district",
+    "basis": "the owner’s choice of 2026-12-24; the counts of 0.5.x (hq, br, est, hqMulti) are one press away"
+  }
 }
