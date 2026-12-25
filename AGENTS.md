@@ -52,6 +52,7 @@ hold the history of each rule). This file keeps the rules that bind this reposit
 - Since release 0.6.2 (citymeter-shell 0.7.8, 2026-12-25, at the owner's request) the dataset picker lists 7 more demos, each in its dataset registry group — Land: Condominium, Shophouse for Rent, Shophouse for Sale; Location: Market and Food Court; Living: Arts and Edutainment, Park, Temple — and the shell carries `js/shell/venue-campus.js` (a mall's whole campus in 3D). This page draws no mall campus: only the shell files change.
 - Since release 0.6.3 (citymeter-shell 0.8.0, 2026-12-25): `installPlaceBuildings` and `buildingWords` in `js/shell/venue-campus.js` (a pin and its 3D building), `js/shell/subareas.js` and `subareas.css` (province → district → subdistrict); this page does not use them yet.
 - Since release 0.6.4 (citymeter-shell 0.8.1, 2026-12-25, at the owner's request) the dataset picker also lists Resident, in Living.
+- Since release 0.6.5 (citymeter-shell 0.8.2, 2026-12-25, at the owner's request) the dataset picker also lists Road Accessibility, in Living.
 - Since release 0.6.0 this page reads the shared trend module (`js/shell/trend.js`: `direction`, `summaryText`, `badgeHtml`, `chartHtml`, `tableHtml`, `chipsHtml`) for its own trend file; `tests/trend-view.test.js` holds the page's sentences and badges equal to the module's `readings`, byte for byte, wherever the base is 20 or more. 0.6.0 changes no shell file.
 
 ## Release and publication
