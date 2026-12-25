@@ -31,7 +31,7 @@ import {installMassing, outerRings} from './massing.js';
 import {joinBuildings, buildingsAtPoints, nearestBuilding, interiorOf} from './shell/building-join.js';
 import {createBuildingUnitStore, cmTileUrl, CM_ATTRIBUTION} from './shell/building-units.js';
 import {installVenueXray} from './shell/venue-xray.js';
-import {fitBuilding, fitPitched, twoPointBearing, BUILDING_MAX_ZOOM} from './shell/camera.js';
+import {fitBuilding, fitPitched, twoPointBearing, CAMERA, BUILDING_MAX_ZOOM} from './shell/camera.js';
 import {pointInRing} from './shell/geometry.js';
 import {loadMapLibrary} from './shell/vendors.js';
 import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, VENUE_XRAY_BEFORE} from './shell/map-style.js';
@@ -39,6 +39,7 @@ import {guardRetainedTiles, guardElevationFreeze, mapBudget, budgetPixelRatio, w
 import {buildBreadcrumb, renderBreadcrumb} from './shell/breadcrumb.js';
 import {createCodec, createNavigator} from './shell/url.js';
 import {pageTitle} from './shell/title.js';
+import {LOOK} from './look.js';
 
 const $ = id => document.getElementById(id);
 const RELEASE = (() => { try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch { return ''; } })();
@@ -943,13 +944,28 @@ async function openBuilding(id) {
   $('panel-view').scrollTop = 0;
   frameBuilding(b);
 }
-/** Until the place's building is drawn: its point, at building zoom (frameScene takes over once it is known). */
+/** The larger side of a set of points, in metres. */
+function widthM(points) {
+  if (!points.length) return 0;
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of points) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
+  const {kx, ky} = metresAt((s + n) / 2);
+  return Math.max((e - w) * kx, (n - s) * ky);
+}
+/** At most `max` of a list, evenly taken: a fit needs the reach of an estate, not every corner of its buildings. */
+const thinned = (list, max) => { const step = Math.max(1, Math.ceil(list.length / max)); return step > 1 ? list.filter((_, i) => i % step === 0) : list; };
+/** The outline of an estate or a campus ([] for any other place). */
+const outlineOf = b => (b.area?.ring?.length >= 4 ? b.area.ring : []);
+/** Until the place's building is drawn: its point or its outline, by the camera of its family (frameScene takes over once the building is known). */
 function frameBuilding(b) {
   if (!state.map) return;
   state.lastFit = `building:${b.id}`;
   const t = state.scene;
   if (t?.refs?.length && frameScene(b, t)) return;
-  state.map.easeTo({center: [b.lon, b.lat], zoom: b.area ? 15 : 17, pitch: state.view3d ? 60 : 0, bearing: state.view3d ? -28 : 0, padding: cameraPadding(), duration: reduced() ? 0 : 900});
+  if (!state.view3d) { state.map.easeTo({center: [b.lon, b.lat], zoom: b.area ? 15 : 17, pitch: 0, bearing: 0, padding: cameraPadding(), duration: reduced() ? 0 : 900}); return; }
+  const {kx, ky} = metresAt(b.lat), outline = outlineOf(b), ring = outline.length ? outline : [[-45, -45], [45, -45], [45, 45], [-45, 45]].map(([x, y]) => [b.lon + x / kx, b.lat + y / ky]);
+  const preset = LOOK.cameraOnOpen('point', widthM(ring));
+  fitBuilding(state.map, thinned(ring, 200).flatMap(([x, y]) => [[x, y, 0], [x, y, 12]]), {box: visibleBox(), preset, bearing: CAMERA[preset].bearing, minZoom: 12, maxZoom: 17, animate: !reduced()});
 }
 function closeBuilding() { state.buildingId = ''; state.scene = null; state.framed = ''; state.framedFor = ''; update(); }
 /** Area columns in 3D give way to the buildings from BUILDING_CLOSE (a 4 km column would bury a 200 m tower). */
@@ -1019,7 +1035,8 @@ const xrayColors = () => ({fill: cssVar('--map-active-layer', '#347DA8'), stroke
 function refreshScene() {
   if (!state.loaded || !state.massing || !state.map) return;
   const b = openBuildingRecord();
-  const regions = b ? [squareAround(b.lon, b.lat, placeReach(b))] : [];
+  // The place, its outline and its neighbours as far as the family draws them (js/look.js); farther when no building was found near it.
+  const regions = b ? [LOOK.around([[b.lon, b.lat], ...(b.site?.pts || []), ...outlineOf(b), ...(b.points || [])], Math.max(LOOK.open.aroundM, state.placeReach?.id === b.id ? state.placeReach.m : 0))] : [];
   const codes = b?.p ? [b.p] : [];
   if (state.buildingUnits && codes.length) {
     state.buildingUnits.ensureMany(codes);
@@ -1077,8 +1094,8 @@ function applyScene() {
   state.scene = t;
   state.massing.setHighlight(t?.refs || []);
   const features = t?.refs?.length ? state.massing.featuresOf(t.refs) : [];
-  const eye = state.view3d && features.length > 0;
-  state.massing.setScene(eye ? 'eye' : 'default', eye ? features.flatMap(f => outerRings(f).map(ring => ({ring, height: Number(f.properties.height) || 3}))) : []);
+  const open = state.view3d && features.length > 0 && LOOK.sceneOnOpen() === 'open';
+  state.massing.setScene(open ? 'eye' : 'default', open ? features.flatMap(f => outerRings(f).map(ring => ({ring, height: Number(f.properties.height) || 3}))) : []);
   syncXray(features);
   if (b && t.how === 'none' && state.placeReach?.id !== b.id) { state.placeReach = {id: b.id, m: PLACE_REACH_FAR_M}; refreshScene(); return; }
   if (b && t.refs.length) frameScene(b, t);
@@ -1123,7 +1140,7 @@ function visibleBox() {
   if (bottom - top < 140) top = Math.max(4, bottom - 140);
   return {left, top, right: Math.max(left + 120, right), bottom: Math.max(top + 120, bottom)};
 }
-/** The two-point view of the open place (3D), or its plan (2D) — once per place and drawn shape, never after the user moved. */
+/** The two-point view of the open place (3D; from above when it is wider than the family's limit), or its plan (2D) — once per place and drawn shape, never after the user moved. */
 function frameScene(b, t) {
   const map = state.map;
   if (!map || !t?.refs?.length) return false;
@@ -1143,7 +1160,12 @@ function frameScene(b, t) {
     fitPitched(map, bounds, {preset: 'plan', padding: {top: box.top, left: box.left, right: W - box.right, bottom: H - box.bottom}, maxZoom: BUILDING_MAX_ZOOM, minZoom: b.area ? 13 : 14, animate: !reduced()});
     return true;
   }
-  const rings = state.massing.featuresOf(t.refs).flatMap(f => outerRings(f));
+  const rings = state.massing.featuresOf(t.refs).flatMap(f => outerRings(f)), outline = outlineOf(b);
+  if (LOOK.cameraOnOpen('point', widthM([...rings.flat(), ...outline])) === 'model') {
+    // An estate, a campus or a site wider than the family's limit: whole, from above.
+    fitBuilding(map, [...thinned(points, 900), ...thinned(outline, 200).map(([x, y]) => [x, y, 0])], {box, preset: 'model', bearing: CAMERA.model.bearing, minZoom: 12, maxZoom: BUILDING_MAX_ZOOM, animate: !reduced()});
+    return true;
+  }
   const obstacles = state.massing.obstaclesNear([b.lon, b.lat], 400, t.refs) || [];
   const bearing = twoPointBearing(rings, map.getBearing(), obstacles);
   fitBuilding(map, points, {box, bearing, alternates: [180, 90, -90].map(d => bearing + d), maxZoom: t.how === 'near' ? BUILDING_MAX_ZOOM - 1 : BUILDING_MAX_ZOOM, minZoom: b.area ? 13 : undefined, animate: !reduced()});
@@ -1179,7 +1201,7 @@ const MAP_LOCALE = {
 function initMap() {
   state.mapTheme = theme();
   state.budget = mapBudget();
-  const map = new maplibregl.Map({container: 'map', bounds: THAILAND, fitBoundsOptions: {padding: 24}, pitch: 0, maxPitch: 70, minZoom: MIN_ZOOM, renderWorldCopies: false,
+  const map = new maplibregl.Map({container: 'map', bounds: THAILAND, fitBoundsOptions: {padding: 24}, pitch: 0, maxPitch: 85, minZoom: MIN_ZOOM, renderWorldCopies: false,
     attributionControl: {compact: true, customAttribution: L('ข้อมูล: กรมพัฒนาธุรกิจการค้า · กรมสรรพากร · ขอบพื้นที่: CityMETER', 'Data: Department of Business Development · Revenue Department · outlines: CityMETER')},
     locale: MAP_LOCALE, style: buildMapStyle(state.mapTheme), pixelRatio: budgetPixelRatio(state.budget), maxTileCacheZoomLevels: state.budget.cacheZoomLevels, dragRotate: true});
   state.map = map;

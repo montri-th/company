@@ -13,6 +13,7 @@
  * installAreaLabels): provinces in the country view, the units of the open province from zoom UNIT_LABEL_MIN_ZOOM.
  */
 import {DATA_FILL_BEFORE} from './shell/map-style.js';
+import {LOOK} from './look.js';
 
 export const SOURCES = Object.freeze({provinces: 'co-provinces', units: 'co-units', buildingAreas: 'co-building-areas', buildingPins: 'co-building-pins'});
 export const LAYERS = Object.freeze({
@@ -72,7 +73,7 @@ export function installLayers(map, {provinces, buildings = null}) {
     paint: {'fill-pattern': HATCH, 'fill-opacity': fs('nodata', 1, 0)}}, before);
   const column = source => ({type: 'fill-extrusion', source, layout: {visibility: 'none'},
     paint: {'fill-extrusion-color': ['coalesce', ['feature-state', 'fill'], 'rgba(0,0,0,0)'], 'fill-extrusion-height': ['coalesce', ['feature-state', 'h'], 0],
-      'fill-extrusion-base': 0, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true}});
+      'fill-extrusion-base': 0, 'fill-extrusion-opacity': LOOK.place.opacity, 'fill-extrusion-vertical-gradient': true}});
   map.addLayer({id: LAYERS.provinceColumns, ...column(SOURCES.provinces)});
   map.addLayer({id: LAYERS.unitColumns, ...column(SOURCES.units)});
   map.addLayer({id: LAYERS.unitLine, type: 'line', source: SOURCES.units,

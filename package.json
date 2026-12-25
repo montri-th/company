@@ -1,6 +1,6 @@
 {
   "name": "citymeter-company",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "private": true,
   "type": "module",
   "description": "CityMETER · Company — where juristic persons are registered and dissolved more or less than a year before, by province and district (DBD, the latest 12 months against the 12 before), and VAT-registered juristic persons and other registrants that are not individuals by province, district and subdistrict (head offices, branches, all establishments), DBD monthly registrations and dissolutions, and multi-branch juristic persons; 2D or 3D columns, Thai and English",
