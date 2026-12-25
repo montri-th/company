@@ -1,0 +1,11 @@
+{
+ "schema": "citymeter-freshness/1",
+ "demo": "company",
+ "builtOn": "2026-12-25",
+ "sources": [
+  {"id": "vat-list", "th": "ผู้จดทะเบียนภาษีมูลค่าเพิ่ม · กรมสรรพากร", "en": "VAT registrants · Revenue Department", "cycle": "unknown", "newest": "2026-11-13", "readOn": null, "lateAfterDays": null, "lane": "B", "uses": ["count", "map", "answer", "ranking"], "from": {"newest": "data/index.json#meta.snapshot"}, "files": ["data/companies.json", "data/industry/*", "data/buildings.json"]},
+  {"id": "registrations", "th": "นิติบุคคลจดใหม่และเลิกรายเดือน · กรมพัฒนาธุรกิจการค้า", "en": "Businesses registered and dissolved by month · Department of Business Development", "cycle": "monthly", "newest": "2026-11", "readOn": "2026-12-14", "lateAfterDays": 75, "lane": "B", "uses": ["companies"], "from": {"newest": "data/trend/companies.json#areas.TH|measured", "readOn": "data/trend/companies.json#source.retrievedAt", "cycle": "DATA_METHOD.md: “DBD monthly registrations and dissolutions”"}, "files": ["data/events/*", "data/trend/companies-district-readings.json"]},
+  {"id": "active-firms", "th": "นิติบุคคลที่ยังดำเนินการรายจังหวัด รายงานประจำปี · กรมพัฒนาธุรกิจการค้า", "en": "Active juristic persons by province, the yearly report · Department of Business Development", "cycle": "yearly", "newest": "2025-12-31", "readOn": null, "lateAfterDays": 550, "lane": "B", "uses": ["co-bench"], "from": {"newest": "data/series.json#bench.BKK.asOf", "cycle": "DATA_METHOD.md: “DBD data report 2025”"}}
+ ],
+ "noFigures": {"data/frames/*.json": "outlines and names of areas and lines", "data/provinces.geojson": "outlines and names of areas and lines"}
+}

@@ -31,7 +31,7 @@ import {installMassing, outerRings} from './massing.js';
 import {joinBuildings, buildingsAtPoints, nearestBuilding, interiorOf} from './shell/building-join.js';
 import {createBuildingUnitStore, cmTileUrl, CM_ATTRIBUTION} from './shell/building-units.js';
 import {installVenueXray} from './shell/venue-xray.js';
-import {fitBuilding, fitPitched, twoPointBearing, CAMERA, BUILDING_MAX_ZOOM} from './shell/camera.js';
+import {fitBuilding, fitPitched, twoPointBearing, CAMERA, BUILDING_MAX_ZOOM, roomier} from './shell/camera.js';
 import {pointInRing} from './shell/geometry.js';
 import {loadMapLibrary} from './shell/vendors.js';
 import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, VENUE_XRAY_BEFORE} from './shell/map-style.js';
@@ -39,7 +39,11 @@ import {guardRetainedTiles, guardElevationFreeze, mapBudget, budgetPixelRatio, w
 import {buildBreadcrumb, renderBreadcrumb} from './shell/breadcrumb.js';
 import {createCodec, createNavigator} from './shell/url.js';
 import {pageTitle} from './shell/title.js';
+import {createMarket} from './shell/market.js';
+import {pageFreshness} from './shell/fresh-line.js';
 import {LOOK} from './look.js';
+
+const freshness = pageFreshness();        // which source waits for its next round (data/freshness.json)
 
 const $ = id => document.getElementById(id);
 const RELEASE = (() => { try { return new URL(import.meta.url).searchParams.get('v') || ''; } catch { return ''; } })();
@@ -220,7 +224,17 @@ async function openCompany(id) {
  * establishment of a group of districts) once; the panel draws the area's series and its list; the reader's tab, filter
  * and order stay while the panel redraws for other reasons, and reset when the area changes. */
 const areaKey = () => (state.level === 'unit' && state.unit >= 0 ? state.index.units.code[state.unit] : state.level === 'district' ? state.district : '');
+// Reading the market (shared shell, js/shell/market.js): the area on screen, or the whole country without one, or the building that is open.
+const market = createMarket({fetchJSON, dataset: 'company'});
+function marketView() {
+  const b = openBuildingRecord(), {level, province, district, unit} = state;
+  if (b) return Number.isFinite(b.lon) && Number.isFinite(b.lat) && b.p ? {lon: b.lon, lat: b.lat, province: b.p, district: b.d || '', subdistrict: b.s || ''} : null;
+  if (state.company) return null;                                    // a juristic person over the whole country stands in no one place
+  return {code: level === 'unit' ? `${province}/S/${state.index.units.code[unit]}` : level === 'district' ? `${province}/D/${district}` : level === 'province' ? province : 'TH'};
+}
+
 function afterPanel() {
+  market.mount($('panel-view'), marketView(), {before: '.provenance'});
   if (openBuildingRecord() || state.company) return;
   fillFocus();
   fillArea();
@@ -760,7 +774,8 @@ function fitView() {
     const floor = Math.max(2, Math.min(MIN_ZOOM, whole.zoom - 0.6));
     if (Math.abs(floor - state.map.getMinZoom()) > 0.01) state.map.setMinZoom(floor);
   }
-  state.map.fitBounds(bounds, {padding: pad, maxZoom: state.level === 'unit' ? 15 : 12.5, pitch: state.view3d ? 50 : 0, bearing: state.view3d ? -12 : 0, duration: reduced() ? 0 : 700});
+  const room = state.view3d ? pad : roomier(state.map, bounds, pad);      // over the key or beside it, whichever shows the area larger
+  state.map.fitBounds(bounds, {padding: room, maxZoom: state.level === 'unit' ? 15 : 12.5, pitch: state.view3d ? 50 : 0, bearing: state.view3d ? -12 : 0, duration: reduced() ? 0 : 700});
 }
 function cameraPadding() {
   const el = $('map');
@@ -1110,7 +1125,7 @@ function applyScene() {
   const sig = b ? `${b.id}|${t.how}|${t.n || 0}|${Math.round(top)}|${heightFrom}` : '';
   if (sig !== state.sceneSig) {
     state.sceneSig = sig;
-    if (b) { const view = $('panel-view'), y = view.scrollTop; view.innerHTML = renderBuilding(ctx(), b); view.scrollTop = y; renderLegend(); }
+    if (b) { const view = $('panel-view'), y = view.scrollTop; view.innerHTML = renderBuilding(ctx(), b); market.mount(view, marketView(), {before: '.provenance'}); view.scrollTop = y; renderLegend(); }
   }
 }
 function syncXray(features) {
