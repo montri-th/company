@@ -13,7 +13,6 @@ export default {
     'กำลังโหลดข้อมูล': 'Loading data',
     'กำลังอ่านข้อมูลนิติบุคคลรายจังหวัด อำเภอ ตำบลและแขวง': 'Reading juristic persons by province, district and subdistrict',
     'ลองโหลดใหม่': 'Reload',
-    'ดูที่มาใน GitHub': 'Source on GitHub',
     'รายละเอียดเพื่อแจ้งปัญหา': 'Details for a problem report',
     'แผนที่นิติบุคคลรายจังหวัด ตำบลและแขวง': 'Map of juristic persons by province and subdistrict',
     'เครื่องมือแผนที่': 'Map tools',
