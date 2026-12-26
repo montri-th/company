@@ -1,6 +1,6 @@
 {
   "artifact": "CityMETER Company — a map (2D, or 3D columns) with two families of measures: where juristic persons are registered and dissolved more or less than a year before, by province and district (DBD monthly registrations and dissolutions 2020–2026, the latest 12 months against the 12 before), and VAT-registered juristic persons and other registrants that are not individuals, by province, district and subdistrict: head offices, branches and all establishments from the Revenue Department list of 13 Nov 2026, with multi-branch juristic persons by province",
-  "productVersion": "0.6.8",
+  "productVersion": "0.6.9",
   "updatedOn": "2026-12-24",
   "ldsVersion": "0.9.7",
   "release": "v0.9.7-owner.1",
