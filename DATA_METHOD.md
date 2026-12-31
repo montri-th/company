@@ -409,3 +409,8 @@ family's trend panel.
 ## Counting the use of the page (release 0.6.11)
 
 When the page is left, one line of numbers goes to citymeter.pages.dev itself: which page, its language, a small or a wide screen, opened from another page of the site, by a link or by itself, first time, again or often, the seconds it was on screen, and how many times something was opened, found by typing, shared, kept, compared or followed (`js/shell/tally.js` holds the whole list). There is no name of a place in it, no words typed, no address, no code for a reader or a device, and no cookie; nothing ties one line to another. The lines are kept for up to three months, and totals after that. A line under the answer says so and turns it off for that browser; a browser that asks not to be tracked is not counted, and neither is a copy of the page on another site.
+
+## Clusters (release 0.6.12)
+
+- **What a cluster is.** Subdistricts that touch, where one line of business is at least 1.35 times as thick among the companies registered since January 2022 as in the country (three standard errors or more): 469 clusters hold 91,048 of 406,265 new companies. From `data/market/clusters/company.json` of CityMETER · Administrative Area (its DATA_METHOD, section 30). The outline is that of the subdistricts themselves; the name is a draft, after the district that holds most of it.
+- **What it does not say.** Standing near is an observation: nobody here is known to buy from anybody, and an address on a register is not always where the work is done. A cluster is no administrative or promotion area.
