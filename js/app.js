@@ -221,8 +221,7 @@ async function openCompany(id) {
   $('panel-view').scrollTop = 0;
 }
 /* ---------- every establishment of an area and the juristic person opened from the search or a list (0.4.8) ----------
- * Owner 2026-12-13 21:05, VERBATIM: “… 3. ทำไมค้นชื่อบริษัทจึงไม่พบหลายแห่ง 4. ในพื้นที่ที่เล็กที่สุดเช่นตำบล ควรจะแสดง รายชื่อนิติบุคคล
- * ในนั้นได้ครบทุกรายชื่อด้วยมั้ย ถ้าทำได้ ขอให้ทำเลย”. A district or a subdistrict reads its bundle (data/lists/a, every
+ * Owner 2026-12-13 21:05: investigate missing company search results; list every entity in the smallest areas such as subdistricts where feasible. A district or a subdistrict reads its bundle (data/lists/a, every
  * establishment of a group of districts) once; the panel draws the area's series and its list; the reader's tab, filter
  * and order stay while the panel redraws for other reasons, and reset when the area changes. */
 const areaKey = () => (state.level === 'unit' && state.unit >= 0 ? state.index.units.code[state.unit] : state.level === 'district' ? state.district : '');
@@ -1009,8 +1008,7 @@ async function ensureFrame(code) {
 }
 
 /* ---------- the open place in 3D (0.4.0): the family's massing, as Office and Hospital draw a venue ----------
- * Owner 2026-12-13 00:47, VERBATIM: “การแสดงอาคาร 3 มิติในแผนที่ควรดูตัวอย่างของ [Office · OFF-ECE3D3534D72] หรือ
- * [Hospital · CMH-13756] พวก venue บางแห่งบางประเภทที่ผูกหลายอาคารเป็น campus หรือ site ก็ให้แสดงตามนั้นด้วย”.
+ * Owner 2026-12-13 00:47: follow Office or Hospital for 3D map displays; show venues spanning several buildings as campuses or sites where applicable.
  * js/massing.js (Hospital's, as Hotel and Factory carry it) draws the city's buildings: the basemap's OpenStreetMap
  * buildings quiet everywhere from zoom 13, and round the open place a focus tier with rounded corners — CityMETER
  * Building V4 inside a CityMETER unit (data/building-units, js/shell/building-units.js). The open place is drawn in the

@@ -1,7 +1,7 @@
 """Registered capital of every VAT-registered juristic person, summed by head-office area (not shown on the page yet).
 
-Owner 2026-12-13 00:47, VERBATIM: “เลือก (ก) หาทุนให้ครบทุกรายจากแหล่งที่ใช้ซ้ำได้ก่อน แล้วค่อยใช้เป็นตัววัดหลัก”, and
-14:10, VERBATIM: “ทำตามที่พี่แนะนำ” (a script on the owner's computer reads the DBD Open API for every juristic person).
+Owner 2026-12-13 00:47: option ก requires reusable capital data for every entity before prioritising that measure, and
+14:10: proceed as recommended (a script on the owner's computer reads the DBD Open API for every juristic person).
 
 Input  --results  results.csv of citymeter-capital-crawl (header below; a juristic person read twice keeps its last row
                   whose HTTP status is final: 200, 400 or 404; a 403 is DBD's throttle, never an answer — crawl v2.2;

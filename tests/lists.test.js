@@ -68,7 +68,7 @@ test('an area’s rows equal its counts (Silom 100402, Bang Na district 1047 wit
   assert.equal(s.founded.reduce((x, v) => x + v, 0) + s.before + s.unknown, index.units.hq[silom]);
 });
 
-test('0.4.9: the Khok Kwang row is listed in ต.โคกกว้าง 380803 of อ.บุ่งคล้า (owner 2026-12-13 10:56, “ย้ายเลย”)', () => {
+test('0.4.9: the Khok Kwang row is listed in ต.โคกกว้าง 380803 of อ.บุ่งคล้า (owner 2026-12-13 10:56, move the record to Khok Kwang in Bung Khla now)', () => {
   const m = meta();
   const {index} = load();
   const b = bundle(m.bundles[m.districtBundle['3808']]);

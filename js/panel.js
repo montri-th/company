@@ -480,7 +480,7 @@ export function listRows(c, rows, opts) { return rows.map(r => listRow(c, r, opt
 
 /**
  * DBD registrations and dissolutions of the open district (by month) or subdistrict (by year), 0.5.0 (js/lists.js#areaEvents).
- * Owner 2026-12-13 21:05, VERBATIM: “นิติบุคคลสามารถแสดง timeseries ตามปีที่จดทะเบียนจัดตั้ง หรือ เลิกกิจการได้ด้วยมั้ย …”.
+ * Owner 2026-12-13 21:05: consider annual series for company registrations and dissolutions.
  */
 export function eventsBlock(ev, key) {
   const head = `<h4 class="co-area-h">${esc(L('นิติบุคคลจดตั้งใหม่และจดเลิกในพื้นที่นี้', 'Juristic persons registered and dissolved here'))}</h4>`;

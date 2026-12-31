@@ -1,6 +1,5 @@
 /**
- * 0.4.3 · D35 in the Company massing (owner 2026-12-13 02:17: “Building 3d ใช้ OSM ก่อน V4 ถ้า LOD สูงกว่า … เราทำแบบที่เคย
- * ทำได้มั้ย”): the rule and the fixtures of CityMETER · Shopping Center (tests/building-units.test.js, commit 0f480e1),
+ * 0.4.3 · D35 in the Company massing (owner 2026-12-13 02:17: reuse the existing 3D building approach; prefer OSM over V4 when OSM offers greater detail): the rule and the fixtures of CityMETER · Shopping Center (tests/building-units.test.js, commit 0f480e1),
  * run against this page's massing (Hospital's interface: footprints, outlines for the join, podiums).
  */
 import test from 'node:test';
