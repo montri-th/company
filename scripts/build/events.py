@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """DBD registrations and dissolutions by district (monthly) and subdistrict (yearly) → data/events/ (release 0.5.0).
 
-Owner 2026-12-13 21:05, VERBATIM: “นิติบุคคลสามารถแสดง timeseries ตามปีที่จดทะเบียนจัดตั้ง หรือ เลิกกิจการได้ด้วยมั้ย …
-ในพื้นที่ที่เล็กที่สุดเช่นตำบล … ถ้าทำได้ ขอให้ทำเลย”.
+Owner 2026-12-13 21:05: show annual company formation and dissolution trends; extend coverage down to subdistricts where feasible.
 
 Inputs (CSV exports of the company-r2 companion, written by ChatGPT on 2026-12-13 from DBD DataSet_11_01 and 11_02, the
 monthly event files that 32_TS_MONTHLY already counts by province):

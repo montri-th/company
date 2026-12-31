@@ -2,7 +2,7 @@
 """data/buildings.json — the buildings and sites of the research sheet's building links, each with the VAT establishments
 registered at its address, drawn in 3D (0.2.0: 37_BUILDING_LINKS; 0.3.0: with 40_BUILDING_LINKS_R2).
 
-Owner 2026-12-12 23:11, VERBATIM: "ทำเลย ช่วย map กับ อาคารสำนักงาน, venue, shopping center, hospital หรือ อื่นๆด้วย".
+Owner 2026-12-12 23:11: tie them to office buildings, centres, hospitals and others as well.
 
   python3 scripts/build/buildings.py --links <master export.xlsx> --links2 <company-r2 companion export.xlsx> \
       --venues build/venues-all.json --names vat_coded.tsv --probe build/footprint-probe-r2.json --probe-date YYYY-MM-DD

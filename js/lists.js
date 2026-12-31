@@ -2,9 +2,7 @@
  * CityMETER · Company — every VAT establishment of an area, a name search over every juristic person, and founding
  * years (release 0.4.8, data/lists, written by scripts/build/lists.py).
  *
- * Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามารถแสดง timeseries ตามปีที่จดทะเบียนจัดตั้ง หรือ เลิกกิจการได้ด้วยมั้ย หรือ
- * ตามวันเวลาที่จด VAT จดเลิก … 3. ทำไมค้นชื่อบริษัทจึงไม่พบหลายแห่ง 4. ในพื้นที่ที่เล็กที่สุดเช่นตำบล ควรจะแสดง รายชื่อนิติบุคคลในนั้นได้
- * ครบทุกรายชื่อด้วยมั้ย ถ้าทำได้ ขอให้ทำเลย”
+ * Owner 2026-12-13 21:05: show company time series by formation and dissolution year or VAT registration and cancellation date; investigate missing company search results; list all entities down to subdistrict level where feasible
  *
  * Files (all read on demand, never at start):
  *   meta.json        bundles, the district → bundle map, the search manifest, the number files, founding years

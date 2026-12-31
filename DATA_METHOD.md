@@ -64,7 +64,7 @@ outlines are the family's file. Outlines are for navigation and reading, not leg
 
 ## 8. Buildings and places (0.2.0–0.4.0)
 
-Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ อาคารสำนักงาน, venue, shopping center, hospital หรือ อื่นๆด้วย”.
+Owner 2026-12-12 23:11: proceed with matching offices, venues, shopping centres, hospitals and other sites.
 
 - **Links** (Observed fact within its rule): tab 37_BUILDING_LINKS (company-r1, 7,679 rows, 195 venues of Shopping Center
   and Office) and tab 40_BUILDING_LINKS_R2 (company-r2, written by ChatGPT 13 Dec 2026, 4,157 rows, 170 more venues: office
@@ -80,11 +80,9 @@ Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ 
   Tower, Office 0.6.11 commit c978283, moved into its tower on the owner's decision of 2026-12-13 10:56; 0.4.6: the 16
   Company places among the 46 offices Office 0.6.12–0.6.13 moved into their own buildings, commit 1ff4355, on the owner's
   “ทำให้ครบ” of 2026-12-13 14:10).
-- **Drawing** (0.4.0; owner 2026-12-13 00:47, VERBATIM: “การแสดงอาคาร 3 มิติในแผนที่ควรดูตัวอย่างของ [Office] หรือ
-  [Hospital] … พวก venue บางแห่งบางประเภทที่ผูกหลายอาคารเป็น campus หรือ site ก็ให้แสดงตามนั้นด้วย”): the file carries no
+- **Drawing** (0.4.0; owner 2026-12-13 00:47: follow Office or Hospital for 3D map displays; show venues spanning several buildings as campuses or sites where applicable): the file carries no
   shape. The page draws the city's buildings as the family does (`js/massing.js`, read while the map draws), OpenStreetMap
-  first since 0.4.3 (Shopping Center's D35; owner 2026-12-13 02:17, VERBATIM: “Building 3d ใช้ OSM ก่อน V4 ถ้า LOD สูงกว่า
-  เรามี dataset ที่มีวิธีจัดการเรื่องนี้แล้วนะ เราทำแบบที่เคยทำได้มั้ย”): every OSM building, its parts and podium when OSM maps
+  first since 0.4.3 (Shopping Center's D35; owner 2026-12-13 02:17: reuse the existing 3D building approach; prefer OSM over V4 when OSM offers greater detail): every OSM building, its parts and podium when OSM maps
   them, a default OSM height replaced by the CityMETER Building V4 height of the same building, and a CityMETER Building V4
   building (`data/building-units`) only where no OSM building stands for it or within 20 m of it — or, since 0.4.6 (D36),
   where it holds a place's point that no OSM building holds. The open place is drawn in
@@ -106,13 +104,12 @@ Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ 
   company in the building, never staff, rent or sales. Colour of the pins and the places' key: the LDS `count` family on 41
   samples by the places' establishments, opacity 1; the area columns of 3D step aside from zoom 13 (where the city's
   buildings start) and the areas' colour ends at zoom 14.5, as in Office.
-- **Areas of company-r2** (owner 2026-12-13 00:47, VERBATIM: “แขวง 153 แถวจะขยับพร้อม Yolk ในรอบถัดไปเลย”): tab
+- **Areas of company-r2** (owner 2026-12-13 00:47: update 153 subdistrict rows alongside the companion system next round): tab
   39_SUBDISTRICT_RESOLUTION places 152 district-only rows in a khwaeng of the same district (Bang Na 125, Bang Bon 27;
   high confidence, by the RD address, the venue's operator or an official filing; `release_status` candidate_verified_r2).
   One more (0433554000741/00000) points to a subdistrict of another district: its RD address names ต.โคกกว้าง อ.เมืองบึงกาฬ,
   the district before Bung Khla was split from it (minor district 1 April 1991, district 5 December 1996); today ต.โคกกว้าง is
-  380803 in 3808. It stayed at 3801 (`held_district_conflict`) until the owner's decision of 2026-12-13 10:56, VERBATIM:
-  “ย้ายเลย”; since release 0.4.9 it counts in 380803 (3801: 664 → 663 establishments, its district-only rows 1 → 0; 3808:
+  380803 in 3808. It stayed at 3801 (`held_district_conflict`) until the owner's decision of 2026-12-13 10:56: move it; since release 0.4.9 it counts in 380803 (3801: 664 → 663 establishments, its district-only rows 1 → 0; 3808:
   39 → 40; 380803: 10 → 11; Bueng Kan unchanged), with Yolk's groups of the same day (Yolk MCP 1.6.67, data
   `yolk-20261213-v25`). The page counts the areas of 30_AREA_SUMMARY_R2 and Yolk
   the groups of 31_YOLK_AREA_GROUPS_R2, released together so they never count an area differently. Gate: the recount with
@@ -123,7 +120,7 @@ Owner 2026-12-12 23:11, VERBATIM: “ทำเลย ช่วย map กับ 
 
 ## 9. Registered capital (tried with company-r2, not shown)
 
-Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่าจะดูทุนจดทะเบียนรวมในแต่ละพื้นที่เป็นหลักด้วยมั้ย ส่วนสาขาก็ดูจำนวนสาขา … ลองปรับดูนะครับ”.
+Owner 2026-12-12 23:43: test total registered capital by area for headquarters and branch counts for branches.
 
 - **Source** (Observed fact): ChatGPT matched DBD open data (data.go.th, DGA Open Government License v1.0, and Open DBD)
   to the 761,276 juristic persons by the 13-digit number: tab 42_REGISTERED_CAPITAL, six companion files P1–P6
@@ -141,11 +138,11 @@ Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่�
   the page. Options for the owner: (a) complete the capital of every juristic person from a source that allows reuse,
   then show it as the head offices' lead measure; (b) show it now with its scope in the name — the capital of juristic
   persons founded in 2022–2026 by head-office area; (c) show the found capital with its coverage beside every figure.
-- **Owner's choice** (2026-12-13 00:47, VERBATIM): “เลือก (ก) หาทุนให้ครบทุกรายจากแหล่งที่ใช้ซ้ำได้ก่อน แล้วค่อยใช้เป็นตัววัดหลัก”.
+- **Owner's choice** (2026-12-13 00:47: option ก requires reusable capital data for every entity before prioritising that measure.
   Next: a pilot of a reusable source on 1,000 juristic persons without a capital and 200 with one (company-r2 tab
   47_CAPITAL_SOURCE_PILOT); a full read only after Claude approves the pilot; the head offices' lead measure on the LDS
   `price` scale once every juristic person has a figure or a stated reason it has none.
-- **Full read** (owner 2026-12-13 14:10, VERBATIM: “ทำตามที่พี่แนะนำ”): a script on the owner's computer reads the DBD Open
+- **Full read** (owner 2026-12-13 14:10: proceed as recommended): a script on the owner's computer reads the DBD Open
   API for all 761,276 juristic persons (about one a second, 9–11 days; it pauses and stops by itself when DBD keeps
   answering 429; resumable). Its `results.csv` is not committed. Version 2.1 (13 Dec 2026, before the first run) keeps
   seven more fields of the same answer: the English name, the business objective (TSIC code) and the head office's
@@ -170,10 +167,7 @@ Owner 2026-12-12 23:43, VERBATIM: “สำนักงานใหญ่น่�
 
 ## 10. Every establishment by area, a name search and founding years (0.4.8)
 
-Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามารถแสดง timeseries ตามปีที่จดทะเบียนจัดตั้ง หรือ เลิกกิจการได้ด้วยมั้ย หรือ
-ตามวันเวลาที่จด VAT จดเลิก 2. นิติบุคคลที่ผูกกับ อาคารสำนักงานแล้ว ในเวบ demo = office เราแสดงรายชื่อสถานประกอบการในอาคารนั้นๆ
-ด้วยได้มั้ย 3. ทำไมค้นชื่อบริษัทจึงไม่พบหลายแห่ง 4. ในพื้นที่ที่เล็กที่สุดเช่นตำบล ควรจะแสดง รายชื่อนิติบุคคลในนั้นได้ครบทุกรายชื่อด้วยมั้ย
-ถ้าทำได้ ขอให้ทำเลย”
+Owner 2026-12-13 21:05: show incorporation and dissolution years or VAT registration and cancellation dates as time series; list linked establishments per building in Office; investigate missing company search results; list every entity at the smallest geographic level where feasible
 
 - **Why the search missed names** (Observed fact): up to 0.4.6 the search box knew the provinces, districts and
   subdistricts and only the 1,860 juristic persons with ten or more establishments (`data/companies.json`), 0.24 % of
@@ -219,8 +213,7 @@ Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามา�
 
 ## 11. Registrations and dissolutions by district and subdistrict (0.5.0)
 
-Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามารถแสดง timeseries ตามปีที่จดทะเบียนจัดตั้ง หรือ เลิกกิจการได้ด้วยมั้ย หรือ
-ตามวันเวลาที่จด VAT จดเลิก … 4. ในพื้นที่ที่เล็กที่สุดเช่นตำบล … ถ้าทำได้ ขอให้ทำเลย”
+Owner 2026-12-13 21:05: show company time series by formation and dissolution year or VAT registration and cancellation date; cover areas down to subdistricts where feasible
 
 - **Source** (Observed fact): DBD's monthly files of new registrations (DataSet_11_01) and dissolutions (DataSet_11_02),
   Jan 2022–Nov 2026 — the files tab 32 counts by province. Each row names the head office's subdistrict, district and
@@ -258,7 +251,7 @@ Owner 2026-12-13 21:05, VERBATIM: “1. นิติบุคคลสามา�
 
 ## 12. Industries and registered capital of the registrations and dissolutions (0.5.1)
 
-Owner 2026-12-13 23:46, VERBATIM: “ข้อมูลจาก dbd และ rd นอกจากทุนจดทะเบียนแล้วมีอะไรอย่างอื่นที่ควรดึงมาด้วยมั้ย ที่ส่งเสริม user benefit ของ CityMETER และ Yolk MCP ได้ ถ้าทำได้ก็ทำเลยนะ”
+Owner 2026-12-13 23:46: add useful DBD and RD fields beyond registered capital where feasible for both products
 
 - **Source** (Observed fact): the same 526,670 event rows as §11, with the objective code (รหัสวัตถุประสงค์) and the
   registered capital (ทุนจดทะเบียน) of DBD's monthly files added by ChatGPT on 2026-12-14 (task F, five CSV parts in
@@ -287,7 +280,7 @@ Owner 2026-12-13 23:46, VERBATIM: “ข้อมูลจาก dbd และ r
 
 ## 13. Banks left out by the first name rule (0.5.2, company-r4)
 
-Claude asked on 2026-12-14 at 00:43, VERBATIM: “ให้พี่เติมสาขาธนาคาร 3,079 แห่งเข้าชุดข้อมูล company แล้วขึ้นเว็บพร้อม Yolk ในรอบถัดไปไหม?” — owner at 00:52, VERBATIM: “เติมเลย”
+Claude asked on 2026-12-14 at 00:43: “ให้พี่เติมสาขาธนาคาร 3,079 แห่งเข้าชุดข้อมูล company แล้วขึ้นเว็บพร้อม Yolk ในรอบถัดไปไหม?” — owner at 00:52: add 3,079 bank branches to Company and publish both updates together next round
 
 - **Finding** (Observed fact): the two RD files of 13 Nov 2026 that company-r1 was built from (SHA-256 recorded in the
   master's 05_SOURCES rows 24–25 and equal to the files downloaded again on 2026-12-14) hold 20,415 juristic number–branch
@@ -314,7 +307,7 @@ Claude asked on 2026-12-14 at 00:43, VERBATIM: “ให้พี่เติม
 
 ## 14. VAT registrants outside the four DBD forms (0.5.2, company-r5)
 
-Claude asked on 2026-12-14 at about 01:25, VERBATIM: “จะเติมกลุ่มเหล่านี้ด้วยไหม: สาขาธนาคารต่างประเทศ 11 แห่ง · เลขที่กรมสรรพากรออกเอง 0992–0994 (ข้อมูลของ ChatGPT บอกว่า 0993 เป็นนิติบุคคล แต่ 0992 กับ 0994 ไม่ใช่) · สมาคมและหอการค้า” — owner at 01:41, VERBATIM: “เติม”
+Claude asked on 2026-12-14 at about 01:25: “จะเติมกลุ่มเหล่านี้ด้วยไหม: สาขาธนาคารต่างประเทศ 11 แห่ง · เลขที่กรมสรรพากรออกเอง 0992–0994 (ข้อมูลของ ChatGPT บอกว่า 0993 เป็นนิติบุคคล แต่ 0992 กับ 0994 ไม่ใช่) · สมาคมและหอการค้า” — owner at 01:41: include VAT registrants outside the 4 DBD forms
 
 - **Candidates** (Observed fact): the 17,230 keys of the same RD files that company-r4 lacks (13 digits starting 0, not
   0991 — foreigners, natural persons, never in); every number passes its check digit.
@@ -345,7 +338,7 @@ Claude asked on 2026-12-14 at about 01:25, VERBATIM: “จะเติมกล
 
 ## 15. Eight rows placed in their subdistricts (0.5.6, company-r6)
 
-- **Decision**: the owner, 2026-12-14 19:59, VERBATIM: “go ahead”, on Claude's proposal to give subdistrict codes to the
+- **Decision**: the owner, 2026-12-14 19:59: approved assigning subdistrict codes to the 8 records, on Claude's proposal to give subdistrict codes to the
   eight rows of company-r5 that the name match left at the district.
 - **Why they were left out**: their RD address names a subdistrict that exists (ธารน้ำทิพย์ 950205, ในวงใต้ 850207, โคกใหญ่
   420805 ×2, เขาน้อย 210704, นาคอเรือ 501606, บ้านบาก 490305, บางชะนี 140515), but none of these subdistricts had a row
@@ -411,4 +404,8 @@ family's trend panel.
 
 - **A name typed.** The list under the search box is made in the browser from the data of this page (`js/find.js`) and from the names of provinces, districts and subdistricts of CityMETER · Administrative Area (`data/market/names.json`). A name written another way, on the other keyboard layout or with a word one or two keys off is still found; a guess stands apart under its own heading. A press opens the view the name means, and nothing in the data changes.
 - **People round a point.** About how many people live within a distance of a point comes from CityMETER · Resident: the registered people of November 2026, shared over the buildings that should be homes, in squares of about 180 m. It is an estimate, rounded to two figures. It says nothing about who passes by, who buys, or tenants and workers registered elsewhere.
-- **Kept places.** A place kept with «เก็บ» stays in the reader's own browser. Nothing is sent anywhere.
+- **Kept places.** A place kept with «เก็บ» stays in the reader's own browser; which place it is, is never sent.
+
+## Counting the use of the page (release 0.6.11)
+
+When the page is left, one line of numbers goes to citymeter.pages.dev itself: which page, its language, a small or a wide screen, opened from another page of the site, by a link or by itself, first time, again or often, the seconds it was on screen, and how many times something was opened, found by typing, shared, kept, compared or followed (`js/shell/tally.js` holds the whole list). There is no name of a place in it, no words typed, no address, no code for a reader or a device, and no cookie; nothing ties one line to another. The lines are kept for up to three months, and totals after that. A line under the answer says so and turns it off for that browser; a browser that asks not to be tracked is not counted, and neither is a copy of the page on another site.

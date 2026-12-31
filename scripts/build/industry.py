@@ -2,8 +2,7 @@
 """DBD registrations and dissolutions by industry (TSIC section) and registered capital, by district and subdistrict and
 year → data/industry/ (release 0.5.1).
 
-Owner 2026-12-13 23:46, VERBATIM: “ข้อมูลจาก dbd และ rd นอกจากทุนจดทะเบียนแล้วมีอะไรอย่างอื่นที่ควรดึงมาด้วยมั้ย
-ที่ส่งเสริม user benefit ของ CityMETER และ Yolk MCP ได้ ถ้าทำได้ก็ทำเลยนะ”.
+Owner 2026-12-13 23:46: identify additional DBD and Revenue Department data beyond registered capital that would benefit CityMETER and its companion service; add feasible fields now.
 
 Input: the event rows v2 (task F, written by ChatGPT on 2026-12-14 from DBD DataSet_11_01 and 11_02): the 7 columns of
 the event parts of release 0.5.0 (event, event_date, juristic_id, province_code, district_code, subdistrict_code,

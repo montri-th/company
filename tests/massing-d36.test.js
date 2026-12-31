@@ -1,6 +1,6 @@
 /**
- * D36 venue host exception (2026-12-13, owner 14:10 “ทำให้ครบ” for the tall offices whose points fell in no building,
- * under D35 of 02:17 “Building 3d ใช้ OSM ก่อน V4 ถ้า LOD สูงกว่า”): the CityMETER Building V4 building that holds a
+ * D36 venue host exception (2026-12-13, owner 14:10 complete all remaining office cases for the tall offices whose points fell in no building,
+ * under D35 of 02:17 prioritise OSM over V4 for 3D buildings when OSM has finer detail): the CityMETER Building V4 building that holds a
  * place's point (data/buildings.json: its points and site points, the family demos' venues) is drawn even when a smaller
  * OSM building stands within CM_GAP_M — unless an OSM building holds the point itself (then OSM is the place's building,
  * as before). The same fixtures as CityMETER · Office 0.6.12.
