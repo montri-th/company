@@ -39,6 +39,8 @@ import {guardRetainedTiles, guardElevationFreeze, mapBudget, budgetPixelRatio, w
 import {buildBreadcrumb, renderBreadcrumb} from './shell/breadcrumb.js';
 import {createCodec, createNavigator} from './shell/url.js';
 import {pageTitle} from './shell/title.js';
+import {installFinder} from './shell/finder.js';
+import * as FIND from './find.js';
 import {createMarket} from './shell/market.js';
 import {pageFreshness} from './shell/fresh-line.js';
 import {LOOK} from './look.js';
@@ -1606,6 +1608,8 @@ async function init() {
     try { $('theme').value = localStorage.getItem(THEME_KEY) || 'auto'; } catch {}
     applyTheme();
     wireEvents();
+    // A name typed opens what it names (js/shell/finder.js; the names of this page: js/find.js).
+    state.finder = installFinder({register: FIND, context: async () => { const [companies, buildings] = await Promise.all([fetchJSON('data/companies.json').catch(() => null), fetchJSON('data/buildings.json').catch(() => null)]); return {companies: companies?.companies || [], buildings: buildings?.buildings || []}; }});
     $('toggle-3d').setAttribute('aria-pressed', String(state.view3d));
     $('map').closest('.map-panel').classList.toggle('is-3d', state.view3d);
     update();
