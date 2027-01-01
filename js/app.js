@@ -35,7 +35,7 @@ import {fitBuilding, fitPitched, twoPointBearing, CAMERA, BUILDING_MAX_ZOOM, roo
 import {pointInRing} from './shell/geometry.js';
 import {loadMapLibrary} from './shell/vendors.js';
 import {buildMapStyle, basemapPalette, TILEJSON_URL, MASSING_BEFORE, VENUE_XRAY_BEFORE} from './shell/map-style.js';
-import {guardRetainedTiles, guardElevationFreeze, mapBudget, budgetPixelRatio, watchContext} from './shell/maplibre-guard.js';
+import {guardRetainedTiles, guardElevationFreeze, mapBudget, budgetPixelRatio, watchContext, mapTrouble} from './shell/maplibre-guard.js';
 import {buildBreadcrumb, renderBreadcrumb} from './shell/breadcrumb.js';
 import {createCodec, createNavigator} from './shell/url.js';
 import {pageTitle} from './shell/title.js';
@@ -1628,7 +1628,7 @@ async function startMap() {
     console.error(e);
     const f = $('map-failure');
     f.hidden = false;
-    f.innerHTML = `<p>${esc(L('แผนที่โหลดไม่สำเร็จ ข้อมูลในแผงและตารางยังใช้ได้', 'The map did not load; the panel and the table still work'))}</p>`;
+    f.innerHTML = `<p>${esc(L('แผนที่โหลดไม่สำเร็จ ข้อมูลในแผงและตารางยังใช้ได้', 'The map did not load; the panel and the table still work'))}</p><p class="hint">${esc(mapTrouble(e))}</p>`;
   }
 }
 // Developer hook for live checks in a browser console (not an API; may change without notice).
